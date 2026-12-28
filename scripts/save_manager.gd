@@ -232,7 +232,7 @@ func reset_save() -> void:
 
 
 func get_coins_display() -> String:
-	return "∞" if INFINITE_COINS_TEST_MODE else str(coins)
+	return "INF" if INFINITE_COINS_TEST_MODE else str(coins)
 
 
 func add_coins(amount: int) -> void:

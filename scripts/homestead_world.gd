@@ -135,7 +135,7 @@ func _setup_environment() -> void:
 	_env.ambient_light_energy = 0.64
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.glow_enabled = true
+	_env.glow_enabled = not OS.has_feature("web")
 	_env.glow_intensity = 0.42
 	_env.glow_bloom = 0.12
 
@@ -1458,7 +1458,7 @@ func upgrade_pet(pet_id: String) -> Dictionary:
 		_sync_pet_glow_and_light(actor, pet_id, new_lvl)
 		spawn_puff_effect(actor.position, 0.65, true)
 		actor.play_celebration_twirl()
-	return {"ok": true, "level": new_lvl, "name": str(new_info.get("name", pet_id)), "sound": str(new_info.get("sound", "✨"))}
+	return {"ok": true, "level": new_lvl, "name": str(new_info.get("name", pet_id)), "sound": str(new_info.get("sound", ""))}
 
 
 func downgrade_pet(pet_id: String) -> Dictionary:
@@ -1476,7 +1476,7 @@ func downgrade_pet(pet_id: String) -> Dictionary:
 		_sync_pet_glow_and_light(actor, pet_id, new_lvl)
 		spawn_puff_effect(actor.position, 0.58, false)
 		actor.play_celebration_twirl()
-	return {"ok": true, "level": new_lvl, "name": str(new_info.get("name", pet_id)), "sound": str(new_info.get("sound", "✨"))}
+	return {"ok": true, "level": new_lvl, "name": str(new_info.get("name", pet_id)), "sound": str(new_info.get("sound", ""))}
 
 
 func get_selected_uid() -> int:
@@ -1561,7 +1561,7 @@ func add_inhabitant_to_host(host_uid: int, specific_pet_id: String = "") -> Dict
 		"pet_id": pet_id,
 		"level": 1,
 		"name": str(lvl_info.get("name", pet_id)),
-		"sound": str(lvl_info.get("sound", "✨")),
+		"sound": str(lvl_info.get("sound", "")),
 		"actor": actor,
 	}
 
@@ -1600,7 +1600,7 @@ func upgrade_habitat_pet(host_uid: int) -> Dictionary:
 		"pet_id": pet_id,
 		"level": new_lvl,
 		"name": str(new_info.get("name", pet_id)),
-		"sound": str(new_info.get("sound", "✨")),
+		"sound": str(new_info.get("sound", "")),
 	}
 
 
@@ -1633,7 +1633,7 @@ func downgrade_habitat_pet(host_uid: int) -> Dictionary:
 		"pet_id": pet_id,
 		"level": new_lvl,
 		"name": str(new_info.get("name", pet_id)),
-		"sound": str(new_info.get("sound", "✨")),
+		"sound": str(new_info.get("sound", "")),
 	}
 
 

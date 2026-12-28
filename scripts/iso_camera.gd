@@ -30,6 +30,7 @@ var _mouse_last_pos: Vector2 = Vector2.ZERO
 var _touches: Dictionary = {}
 var _touch_press_pos: Vector2 = Vector2.ZERO
 var _touch_dragging: bool = false
+var _was_pinching: bool = false
 var _last_pinch_dist: float = 0.0
 
 
@@ -53,7 +54,7 @@ func _process(delta: float) -> void:
 	else:
 		_target_yaw = deg_to_rad(DEFAULT_YAW_DEG)
 
-	var smooth: float = clampf(delta * 8.0, 0.0, 1.0)
+	var smooth: float = clampf(delta * 11.0, 0.0, 1.0)
 	position = position.lerp(_target_pos, smooth)
 	_current_zoom = lerpf(_current_zoom, _target_zoom, smooth)
 	_current_yaw = lerp_angle(_current_yaw, _target_yaw, clampf(delta * 4.5, 0.0, 1.0))
@@ -103,14 +104,17 @@ func _is_pointer_over_ui() -> bool:
 func _pan_by_screen_delta(delta_px: Vector2) -> void:
 	if _camera == null:
 		return
-	var scale_factor: float = _current_zoom * 0.0021
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	var vp_min: float = maxf(320.0, minf(vp.x, vp.y))
+	var clamped_delta: Vector2 = delta_px.limit_length(vp_min * 0.25)
+	var scale_factor: float = _current_zoom * (0.72 / vp_min)
 	var right: Vector3 = _camera.global_transform.basis.x
 	right.y = 0.0
 	right = right.normalized()
 	var forward: Vector3 = -_camera.global_transform.basis.z
 	forward.y = 0.0
 	forward = forward.normalized()
-	var move: Vector3 = (-right * delta_px.x + forward * delta_px.y) * scale_factor
+	var move: Vector3 = (-right * clamped_delta.x + forward * clamped_delta.y) * scale_factor
 	_target_pos.x = clampf(_target_pos.x + move.x, -PAN_LIMIT, PAN_LIMIT)
 	_target_pos.z = clampf(_target_pos.z + move.z, -PAN_LIMIT, PAN_LIMIT)
 
@@ -120,6 +124,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	if event is InputEventMouseButton:
+		# Ignore emulated mouse-from-touch events so mobile never double-pans or double-taps!
+		if event.device == InputEvent.DEVICE_ID_EMULATION or _touches.size() > 0:
+			return
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			var step_in: float = clampf(_target_zoom * 0.13, 0.35, 1.35)
@@ -142,6 +149,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_mouse_dragging = false
 
 	elif event is InputEventMouseMotion:
+		if event.device == InputEvent.DEVICE_ID_EMULATION or _touches.size() > 0:
+			return
 		if _mouse_down:
 			var mm: InputEventMouseMotion = event as InputEventMouseMotion
 			if not _mouse_dragging and mm.position.distance_to(_mouse_press_pos) > DRAG_THRESHOLD_PX:
@@ -153,22 +162,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch:
 		var st: InputEventScreenTouch = event as InputEventScreenTouch
 		if st.pressed:
-			if _is_pointer_over_ui():
+			if _is_pointer_over_ui() and _touches.is_empty():
 				return
 			_touches[st.index] = st.position
 			if _touches.size() == 1:
 				_touch_press_pos = st.position
 				_touch_dragging = false
-			elif _touches.size() == 2:
+				_was_pinching = false
+			elif _touches.size() >= 2:
 				var pts: Array = _touches.values()
 				_last_pinch_dist = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
 				_touch_dragging = true
+				_was_pinching = true
 		else:
-			if _touches.size() == 1 and _touches.has(st.index) and not _touch_dragging:
+			if _touches.size() == 1 and _touches.has(st.index) and not _touch_dragging and not _was_pinching:
 				ground_tapped.emit(st.position)
 			_touches.erase(st.index)
 			if _touches.size() < 2:
 				_last_pinch_dist = 0.0
+			if _touches.is_empty():
+				_was_pinching = false
+				_touch_dragging = false
 
 	elif event is InputEventScreenDrag:
 		var sd: InputEventScreenDrag = event as InputEventScreenDrag
@@ -177,19 +191,26 @@ func _unhandled_input(event: InputEvent) -> void:
 		var prev_pos: Vector2 = _touches[sd.index] as Vector2
 		_touches[sd.index] = sd.position
 		if _touches.size() == 1:
+			# Prevent camera jump when lifting 1 of 2 fingers after pinching!
+			if _was_pinching:
+				return
 			if not _touch_dragging and sd.position.distance_to(_touch_press_pos) > DRAG_THRESHOLD_PX:
 				_touch_dragging = true
 			if _touch_dragging:
 				_pan_by_screen_delta(sd.position - prev_pos)
 		elif _touches.size() >= 2:
+			_was_pinching = true
 			var pts: Array = _touches.values()
 			var dist: float = (pts[0] as Vector2).distance_to(pts[1] as Vector2)
-			if _last_pinch_dist > 1.0:
-				var pinch_delta: float = (_last_pinch_dist - dist) * 0.03
-				_target_zoom = clampf(_target_zoom + pinch_delta, MIN_ZOOM, MAX_ZOOM)
+			if _last_pinch_dist > 12.0 and dist > 12.0:
+				var ratio: float = clampf(_last_pinch_dist / dist, 0.86, 1.16)
+				_target_zoom = clampf(_target_zoom * ratio, MIN_ZOOM, MAX_ZOOM)
 			_last_pinch_dist = dist
 
 	elif event is InputEventMagnifyGesture:
+		if _touches.size() >= 2:
+			return
 		var mg: InputEventMagnifyGesture = event as InputEventMagnifyGesture
 		if mg.factor > 0.0:
-			_target_zoom = clampf(_target_zoom / mg.factor, MIN_ZOOM, MAX_ZOOM)
+			var m_ratio: float = clampf(1.0 / mg.factor, 0.86, 1.16)
+			_target_zoom = clampf(_target_zoom * m_ratio, MIN_ZOOM, MAX_ZOOM)

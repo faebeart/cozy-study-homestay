@@ -45,8 +45,13 @@ func _build_ui() -> void:
 	title_vbox.add_theme_constant_override("separation", 4)
 	title_card.add_child(title_vbox)
 
-	var title_lbl: Label = CozyUITheme.make_label("🏡 Cozy Study Homestead", 24, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	title_vbox.add_child(title_lbl)
+	var title_row: HBoxContainer = HBoxContainer.new()
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 8)
+	title_vbox.add_child(title_row)
+	title_row.add_child(CozyUITheme.make_icon_rect("home", 26))
+	var title_lbl: Label = CozyUITheme.make_label("Cozy Study Homestead", 22, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	title_row.add_child(title_lbl)
 
 	var sub_lbl: Label = CozyUITheme.make_label("Focus 25 mins · Earn Coins · Grow Your Garden", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	title_vbox.add_child(sub_lbl)
@@ -72,29 +77,24 @@ func _build_ui() -> void:
 	stats_row.add_theme_constant_override("separation", 8)
 	av.add_child(stats_row)
 
-	var c_pill: PanelContainer = PanelContainer.new()
-	CozyUITheme.style_pill(c_pill, Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 10, 5)
-	_coins_lbl = CozyUITheme.make_label("🪙 3", 14, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	c_pill.add_child(_coins_lbl)
-	stats_row.add_child(c_pill)
+	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 17, 10, 5)
+	_coins_lbl = c_data["label"] as Label
+	stats_row.add_child(c_data["panel"] as PanelContainer)
 
-	var s_pill: PanelContainer = PanelContainer.new()
-	CozyUITheme.style_pill(s_pill, Color("#FFE4D6"), CozyUITheme.COL_TERRACOTTA, 10, 5)
-	_streak_lbl = CozyUITheme.make_label("🔥 1d", 14, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	s_pill.add_child(_streak_lbl)
-	stats_row.add_child(s_pill)
+	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE4D6"), CozyUITheme.COL_TERRACOTTA, 14, 17, 10, 5)
+	_streak_lbl = s_data["label"] as Label
+	stats_row.add_child(s_data["panel"] as PanelContainer)
 
-	var m_pill: PanelContainer = PanelContainer.new()
-	CozyUITheme.style_pill(m_pill, Color("#E3F1DF"), CozyUITheme.COL_SAGE, 10, 5)
-	_mins_lbl = CozyUITheme.make_label("⏱ 0m", 14, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	m_pill.add_child(_mins_lbl)
-	stats_row.add_child(m_pill)
+	var m_data: Dictionary = CozyUITheme.make_icon_pill("timer", "0m", Color("#E3F1DF"), CozyUITheme.COL_SAGE, 14, 17, 10, 5)
+	_mins_lbl = m_data["label"] as Label
+	stats_row.add_child(m_data["panel"] as PanelContainer)
 
 	# Primary Enter button
 	var enter_btn: Button = Button.new()
-	enter_btn.text = "▶  Enter Homestead"
+	enter_btn.text = "Enter Homestead"
 	enter_btn.custom_minimum_size = Vector2(0, 52)
-	CozyUITheme.style_button(enter_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 18, 18, 12)
+	CozyUITheme.style_button(enter_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 17, 18, 12)
+	CozyUITheme.set_button_icon(enter_btn, "play", 18)
 	enter_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		enter_pressed.emit()
@@ -103,9 +103,10 @@ func _build_ui() -> void:
 
 	# Secondary Start Focus button
 	var focus_btn: Button = Button.new()
-	focus_btn.text = "⏱  Start 25:00 Focus Now  (+1 🪙)"
+	focus_btn.text = "Start 25:00 Focus (+1 Coin)"
 	focus_btn.custom_minimum_size = Vector2(0, 46)
-	CozyUITheme.style_button(focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 15, 16, 10)
+	CozyUITheme.style_button(focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 14, 16, 10)
+	CozyUITheme.set_button_icon(focus_btn, "timer", 18)
 	focus_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		start_focus_pressed.emit()
@@ -114,9 +115,10 @@ func _build_ui() -> void:
 
 	# Showcase Map button
 	var showcase_btn: Button = Button.new()
-	showcase_btn.text = "🏛️  Showcase Map"
+	showcase_btn.text = "Showcase Map"
 	showcase_btn.custom_minimum_size = Vector2(0, 42)
 	CozyUITheme.style_button(showcase_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 16, 14, 16, 8)
+	CozyUITheme.set_button_icon(showcase_btn, "showcase", 18)
 	showcase_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		showcase_pressed.emit()
@@ -171,8 +173,8 @@ func _on_stats_updated_noarg() -> void:
 
 func refresh_stats() -> void:
 	if _coins_lbl != null:
-		_coins_lbl.text = "🪙 %s" % SaveManager.get_coins_display()
+		_coins_lbl.text = SaveManager.get_coins_display()
 	if _streak_lbl != null:
-		_streak_lbl.text = "🔥 %dd" % SaveManager.streak_days
+		_streak_lbl.text = "%dd" % SaveManager.streak_days
 	if _mins_lbl != null:
-		_mins_lbl.text = "⏱ %dm" % SaveManager.total_study_minutes
+		_mins_lbl.text = "%dm" % SaveManager.total_study_minutes

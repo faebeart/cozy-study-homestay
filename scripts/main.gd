@@ -127,17 +127,13 @@ func _build_hud() -> void:
 	top_bar.add_theme_constant_override("separation", 8)
 	outer_v.add_child(top_bar)
 
-	var c_pill: PanelContainer = PanelContainer.new()
-	CozyUITheme.style_pill(c_pill, Color("#FFF3CC"), CozyUITheme.COL_GOLD_DARK, 12, 6)
-	_coins_lbl = CozyUITheme.make_label("🪙 3", 15, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	c_pill.add_child(_coins_lbl)
-	top_bar.add_child(c_pill)
+	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF3CC"), CozyUITheme.COL_GOLD_DARK, 15, 18, 11, 5)
+	_coins_lbl = c_data["label"] as Label
+	top_bar.add_child(c_data["panel"] as PanelContainer)
 
-	var s_pill: PanelContainer = PanelContainer.new()
-	CozyUITheme.style_pill(s_pill, Color("#FFE6D8"), CozyUITheme.COL_TERRACOTTA, 12, 6)
-	_streak_lbl = CozyUITheme.make_label("🔥 1d", 15, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
-	s_pill.add_child(_streak_lbl)
-	top_bar.add_child(s_pill)
+	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE6D8"), CozyUITheme.COL_TERRACOTTA, 15, 18, 11, 5)
+	_streak_lbl = s_data["label"] as Label
+	top_bar.add_child(s_data["panel"] as PanelContainer)
 
 	var top_sp: Control = Control.new()
 	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -145,16 +141,18 @@ func _build_hud() -> void:
 	top_bar.add_child(top_sp)
 
 	_night_btn = Button.new()
-	_night_btn.text = "🌙"
-	_night_btn.custom_minimum_size = Vector2(44, 40)
-	CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 20, 17, 10, 4)
+	_night_btn.text = ""
+	_night_btn.custom_minimum_size = Vector2(44, 42)
+	CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
+	CozyUITheme.set_button_icon(_night_btn, "moon", 22)
 	_night_btn.pressed.connect(_on_night_toggle_pressed)
 	top_bar.add_child(_night_btn)
 
 	var menu_btn: Button = Button.new()
-	menu_btn.text = "🏠"
-	menu_btn.custom_minimum_size = Vector2(44, 40)
-	CozyUITheme.style_button(menu_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 20, 17, 10, 4)
+	menu_btn.text = ""
+	menu_btn.custom_minimum_size = Vector2(44, 42)
+	CozyUITheme.style_button(menu_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
+	CozyUITheme.set_button_icon(menu_btn, "home", 22)
 	menu_btn.pressed.connect(_show_start_screen)
 	top_bar.add_child(menu_btn)
 
@@ -187,20 +185,23 @@ func _build_hud() -> void:
 	fv.add_child(CozyUITheme.make_label("Choose Focus Session", 15, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER))
 
 	var b25: Button = Button.new()
-	b25.text = "⏱ 25 Minutes   →   +1 🪙"
+	b25.text = "25 Minutes  (+1 Coin)"
 	CozyUITheme.style_button(b25, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 14, 16, 8)
+	CozyUITheme.set_button_icon(b25, "timer", 18)
 	b25.pressed.connect(func() -> void: _start_timer(25 * 60, 1))
 	fv.add_child(b25)
 
 	var b50: Button = Button.new()
-	b50.text = "🔥 50 Minutes   →   +2 🪙"
+	b50.text = "50 Minutes  (+2 Coins)"
 	CozyUITheme.style_button(b50, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 14, 16, 8)
+	CozyUITheme.set_button_icon(b50, "streak", 18)
 	b50.pressed.connect(func() -> void: _start_timer(50 * 60, 2))
 	fv.add_child(b50)
 
 	var bdemo: Button = Button.new()
-	bdemo.text = "✨ 5s Quick Demo   →   +1 🪙"
+	bdemo.text = "5s Quick Demo  (+1 Coin)"
 	CozyUITheme.style_button(bdemo, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 16, 6)
+	CozyUITheme.set_button_icon(bdemo, "star", 18)
 	bdemo.pressed.connect(func() -> void: _start_timer(5, 1))
 	fv.add_child(bdemo)
 
@@ -235,31 +236,34 @@ func _build_hud() -> void:
 	_select_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s_header.add_child(_select_title_lbl)
 
-	_select_max_lbl = CozyUITheme.make_label("★ MAX", 13, CozyUITheme.COL_GOLD_DARK, HORIZONTAL_ALIGNMENT_RIGHT)
+	_select_max_lbl = CozyUITheme.make_label("MAX", 13, CozyUITheme.COL_GOLD_DARK, HORIZONTAL_ALIGNMENT_RIGHT)
 	_select_max_lbl.visible = false
 	s_header.add_child(_select_max_lbl)
 
 	_select_upgrade_btn = Button.new()
-	_select_upgrade_btn.text = "⬆ Upgrade Lv.2 · 2 🪙"
+	_select_upgrade_btn.text = "Upgrade Lv.2 · 2 Coins"
 	_select_upgrade_btn.visible = false
 	_select_upgrade_btn.custom_minimum_size = Vector2(0, 40)
 	CozyUITheme.style_button(_select_upgrade_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 12, 6)
+	CozyUITheme.set_button_icon(_select_upgrade_btn, "arrow_up", 16)
 	_select_upgrade_btn.pressed.connect(_on_upgrade_selected_pressed)
 	sv.add_child(_select_upgrade_btn)
 
 	_select_downgrade_btn = Button.new()
-	_select_downgrade_btn.text = "⬇ Downgrade to Lv.1"
+	_select_downgrade_btn.text = "Downgrade to Lv.1"
 	_select_downgrade_btn.visible = false
 	_select_downgrade_btn.custom_minimum_size = Vector2(0, 34)
 	CozyUITheme.style_button(_select_downgrade_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 12, 10, 4)
+	CozyUITheme.set_button_icon(_select_downgrade_btn, "arrow_down", 15)
 	_select_downgrade_btn.pressed.connect(_on_downgrade_selected_pressed)
 	sv.add_child(_select_downgrade_btn)
 
 	_select_park_btn = Button.new()
-	_select_park_btn.text = "🚗 Slide Fully Inside"
+	_select_park_btn.text = "Slide Fully Inside"
 	_select_park_btn.visible = false
 	_select_park_btn.custom_minimum_size = Vector2(0, 38)
 	CozyUITheme.style_button(_select_park_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 6)
+	CozyUITheme.set_button_icon(_select_park_btn, "car", 18)
 	_select_park_btn.pressed.connect(_on_toggle_park_pressed)
 	sv.add_child(_select_park_btn)
 
@@ -273,7 +277,7 @@ func _build_hud() -> void:
 	_select_habitat_box.add_theme_constant_override("separation", 6)
 	_select_habitat_box.visible = false
 	sv.add_child(_select_habitat_box)
-	_select_color_row.add_child(CozyUITheme.make_label("🎨", 15, CozyUITheme.COL_WOOD_DARK))
+	_select_color_row.add_child(CozyUITheme.make_icon_rect("palette", 20))
 	for ck: String in ItemCatalog.HOUSE_PRIME_COLOR_ORDER:
 		var cinfo: Dictionary = ItemCatalog.HOUSE_PRIME_COLORS[ck] as Dictionary
 		var col: Color = cinfo["color"] as Color
@@ -292,29 +296,34 @@ func _build_hud() -> void:
 	sv.add_child(s_btns)
 
 	_select_move_btn = Button.new()
-	_select_move_btn.text = "✥ Move"
+	_select_move_btn.text = "Move"
 	_select_move_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_select_move_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 13, 10, 7)
+	CozyUITheme.set_button_icon(_select_move_btn, "move", 16)
 	_select_move_btn.pressed.connect(_on_move_selected_pressed)
 	s_btns.add_child(_select_move_btn)
 
 	_select_rotate_btn = Button.new()
-	_select_rotate_btn.text = "↻ Rotate"
+	_select_rotate_btn.text = "Rotate"
 	_select_rotate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_select_rotate_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 13, 10, 7)
+	CozyUITheme.set_button_icon(_select_rotate_btn, "rotate", 16)
 	_select_rotate_btn.pressed.connect(_on_rotate_selected_pressed)
 	s_btns.add_child(_select_rotate_btn)
 
 	_select_store_btn = Button.new()
-	_select_store_btn.text = "📦 Store"
+	_select_store_btn.text = "Store"
 	_select_store_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_select_store_btn, CozyUITheme.COL_SLATE, CozyUITheme.COL_SLATE.lightened(0.08), Color.WHITE, Color("#566673"), 12, 13, 10, 7)
+	CozyUITheme.set_button_icon(_select_store_btn, "store", 16)
 	_select_store_btn.pressed.connect(_on_store_selected_pressed)
 	s_btns.add_child(_select_store_btn)
 
 	var sc_btn: Button = Button.new()
-	sc_btn.text = "✕"
-	CozyUITheme.style_button(sc_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 10, 7)
+	sc_btn.text = ""
+	sc_btn.custom_minimum_size = Vector2(38, 36)
+	CozyUITheme.style_button(sc_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 8, 7)
+	CozyUITheme.set_button_icon(sc_btn, "close", 15)
 	sc_btn.pressed.connect(func() -> void:
 		_selected_pet_id = ""
 		_world.clear_selection()
@@ -339,26 +348,29 @@ func _build_hud() -> void:
 	_place_bar.add_child(p_btns)
 
 	var cancel_btn: Button = Button.new()
-	cancel_btn.text = "✕ Cancel"
+	cancel_btn.text = "Cancel"
 	cancel_btn.custom_minimum_size = Vector2(0, 48)
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 16, 15, 12, 8)
+	CozyUITheme.set_button_icon(cancel_btn, "close_white", 16)
 	cancel_btn.pressed.connect(_on_place_cancel_pressed)
 	p_btns.add_child(cancel_btn)
 
 	_place_rotate_btn = Button.new()
-	_place_rotate_btn.text = "↻ Rotate"
+	_place_rotate_btn.text = "Rotate"
 	_place_rotate_btn.custom_minimum_size = Vector2(0, 48)
 	_place_rotate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_place_rotate_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 16, 15, 12, 8)
+	CozyUITheme.set_button_icon(_place_rotate_btn, "rotate", 18)
 	_place_rotate_btn.pressed.connect(func() -> void: _world.rotate_ghost())
 	p_btns.add_child(_place_rotate_btn)
 
 	_place_confirm_btn = Button.new()
-	_place_confirm_btn.text = "✓ Place"
+	_place_confirm_btn.text = "Place"
 	_place_confirm_btn.custom_minimum_size = Vector2(0, 48)
 	_place_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_place_confirm_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 16, 15, 12, 8)
+	CozyUITheme.set_button_icon(_place_confirm_btn, "check", 18)
 	_place_confirm_btn.pressed.connect(_on_place_confirm_pressed)
 	p_btns.add_child(_place_confirm_btn)
 
@@ -373,14 +385,16 @@ func _build_hud() -> void:
 	sh_row.add_theme_constant_override("separation", 10)
 	_showcase_bar.add_child(sh_row)
 
-	var sh_lbl: Label = CozyUITheme.make_label("🏛️ Showcase Map · All Buildings & Animals", 13, CozyUITheme.COL_WOOD_DARK)
+	sh_row.add_child(CozyUITheme.make_icon_rect("showcase", 20))
+	var sh_lbl: Label = CozyUITheme.make_label("Showcase Map", 14, CozyUITheme.COL_WOOD_DARK)
 	sh_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sh_row.add_child(sh_lbl)
 
 	var sh_back_btn: Button = Button.new()
-	sh_back_btn.text = "↩ My Homestead"
+	sh_back_btn.text = "My Homestead"
 	sh_back_btn.custom_minimum_size = Vector2(0, 40)
 	CozyUITheme.style_button(sh_back_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 14, 13, 14, 6)
+	CozyUITheme.set_button_icon(sh_back_btn, "home", 16)
 	sh_back_btn.pressed.connect(_exit_showcase_to_homestead)
 	sh_row.add_child(sh_back_btn)
 
@@ -390,10 +404,11 @@ func _build_hud() -> void:
 	outer_v.add_child(_main_dock)
 
 	var shop_btn: Button = Button.new()
-	shop_btn.text = "🛒 Shop"
+	shop_btn.text = "Shop"
 	shop_btn.custom_minimum_size = Vector2(0, 52)
 	shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(shop_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 15, 12, 8)
+	CozyUITheme.set_button_icon(shop_btn, "shop", 20)
 	shop_btn.pressed.connect(func() -> void:
 		_focus_popup.visible = false
 		_world.clear_selection()
@@ -402,27 +417,30 @@ func _build_hud() -> void:
 	_main_dock.add_child(shop_btn)
 
 	_focus_btn = Button.new()
-	_focus_btn.text = "⏱ 25:00"
+	_focus_btn.text = "25:00"
 	_focus_btn.custom_minimum_size = Vector2(0, 52)
 	_focus_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_focus_btn.size_flags_stretch_ratio = 1.25
 	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 16, 12, 8)
+	CozyUITheme.set_button_icon(_focus_btn, "timer", 20)
 	_focus_btn.pressed.connect(_on_focus_button_pressed)
 	_main_dock.add_child(_focus_btn)
 
 	_focus_cancel_btn = Button.new()
-	_focus_cancel_btn.text = "✕"
+	_focus_cancel_btn.text = ""
 	_focus_cancel_btn.visible = false
 	_focus_cancel_btn.custom_minimum_size = Vector2(44, 52)
 	CozyUITheme.style_button(_focus_cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 16, 15, 6, 8)
+	CozyUITheme.set_button_icon(_focus_cancel_btn, "close_white", 16)
 	_focus_cancel_btn.pressed.connect(func() -> void: _timer.cancel_session())
 	_main_dock.add_child(_focus_cancel_btn)
 
 	_bag_btn = Button.new()
-	_bag_btn.text = "🎒 Bag"
+	_bag_btn.text = "Bag"
 	_bag_btn.custom_minimum_size = Vector2(0, 52)
 	_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_bag_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 12, 8)
+	CozyUITheme.set_button_icon(_bag_btn, "bag", 20)
 	_bag_btn.pressed.connect(func() -> void:
 		_focus_popup.visible = false
 		_world.clear_selection()
@@ -464,7 +482,7 @@ func _enter_showcase_map() -> void:
 	_world.iso_camera.set_start_screen_mode(false)
 	_world.iso_camera.focus_world_point(Vector3(0.0, 0.0, 0.0), 19.0)
 	_refresh_hud_stats()
-	_show_toast("Showcase Map! Pan, zoom & tap animals 🏛️")
+	_show_toast("Showcase Map! Pan, zoom & tap animals")
 
 
 func _exit_showcase_to_homestead() -> void:
@@ -473,7 +491,7 @@ func _exit_showcase_to_homestead() -> void:
 	_main_dock.visible = true
 	_world.iso_camera.focus_world_point(Vector3(0.0, 0.0, 0.0), 13.0)
 	_refresh_hud_stats()
-	_show_toast("Back at your homestead! 🏡")
+	_show_toast("Back at your homestead!")
 
 
 func _enter_homestead() -> void:
@@ -504,24 +522,26 @@ func _on_night_toggle_pressed() -> void:
 	SaveManager.set_night_mode(new_night)
 	_world.set_night_mode(new_night, false)
 	_refresh_night_button()
-	_show_toast("Cozy night mode! ✨" if new_night else "Sunny morning! ☀️")
+	_show_toast("Cozy night mode!" if new_night else "Sunny morning!")
 
 
 func _refresh_night_button() -> void:
 	if _night_btn == null:
 		return
 	if SaveManager.is_night:
-		_night_btn.text = "☀️"
-		CozyUITheme.style_button(_night_btn, Color("#24345C"), Color("#32477A"), Color("#FFE97A"), Color("#6C86C4"), 20, 17, 10, 4)
+		_night_btn.text = ""
+		CozyUITheme.style_button(_night_btn, Color("#24345C"), Color("#32477A"), Color("#FFE97A"), Color("#6C86C4"), 21, 16, 10, 6)
+		CozyUITheme.set_button_icon(_night_btn, "sun", 22)
 	else:
-		_night_btn.text = "🌙"
-		CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 20, 17, 10, 4)
+		_night_btn.text = ""
+		CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
+		CozyUITheme.set_button_icon(_night_btn, "moon", 22)
 
 
 func _on_pet_adopted(pet_id: String) -> void:
 	var actor: Node3D = _world.spawn_pet(pet_id, true)
 	var lvl_info: Dictionary = ItemCatalog.get_pet_level_info(pet_id, SaveManager.get_pet_level(pet_id))
-	_show_toast("Welcome %s! %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", "🐾"))])
+	_show_toast("Welcome %s! %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", ""))])
 	if actor != null:
 		var zoom: float = 7.6 if pet_id == "pet_snail" else 8.2
 		_world.iso_camera.focus_world_point(actor.position, zoom)
@@ -533,7 +553,7 @@ func _on_pet_find_requested(pet_id: String) -> void:
 		var zoom: float = 7.6 if pet_id == "pet_snail" else 9.0
 		_world.iso_camera.focus_world_point(pos_var as Vector3, zoom)
 	var lvl_info: Dictionary = ItemCatalog.get_pet_level_info(pet_id, SaveManager.get_pet_level(pet_id))
-	_show_toast("%s: %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", "🐾"))])
+	_show_toast("%s: %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", ""))])
 
 
 func _on_pet_upgrade_requested(pet_id: String) -> void:
@@ -545,11 +565,11 @@ func _on_pet_upgrade_requested(pet_id: String) -> void:
 		if pos_var != null:
 			_world.iso_camera.focus_world_point(pos_var as Vector3, 7.6)
 		if pet_id == "pet_snail" and lvl == 3:
-			_show_toast("Upgraded to %s (Lv.3)! 🦄✨" % nm)
+			_show_toast("Upgraded to %s (Lv.3)!" % nm)
 		else:
-			_show_toast("Upgraded to %s (Lv.%d)! ✨" % [nm, lvl])
+			_show_toast("Upgraded to %s (Lv.%d)!" % [nm, lvl])
 	elif str(res.get("reason", "")) == "coins":
-		_show_toast("Need %d 🪙 to upgrade!" % int(res.get("cost", 1)))
+		_show_toast("Need %d coins to upgrade!" % int(res.get("cost", 1)))
 
 
 func _on_habitat_pet_buy_requested(pet_id: String) -> void:
@@ -566,9 +586,9 @@ func _on_habitat_pet_buy_requested(pet_id: String) -> void:
 		var actor: Node3D = _world.get_habitat_pet_actor(empty_uid)
 		if actor != null:
 			_world.iso_camera.focus_world_point(actor.position, 8.0 if host_item == "dog_house" else 7.6)
-		_show_toast("Added %s! %s" % [str(res.get("name", pet_id)), str(res.get("sound", "✨"))])
+		_show_toast("Added %s! %s" % [str(res.get("name", pet_id)), str(res.get("sound", ""))])
 	elif str(res.get("reason", "")) == "coins":
-		_show_toast("Need %d 🪙!" % int(res.get("cost", 1)))
+		_show_toast("Need %d coins!" % int(res.get("cost", 1)))
 	elif str(res.get("reason", "")) == "house_lv":
 		_show_toast("Upgrade Cottage to Lv.%d first!" % int(res.get("req_lv", 2)))
 
@@ -591,7 +611,7 @@ func _on_pet_tapped(pet_id: String) -> void:
 	var lvl: int = SaveManager.get_pet_level(pet_id)
 	var max_lvl: int = ItemCatalog.get_pet_max_level(pet_id)
 	var lvl_info: Dictionary = ItemCatalog.get_pet_level_info(pet_id, 1 if is_hab else lvl)
-	_show_toast("%s: %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", "🐾"))])
+	_show_toast("%s: %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", ""))])
 	if is_hab:
 		# Habitat pet taps select the host Garden Bed / Cozy Pond via homestead_world
 		return
@@ -620,23 +640,23 @@ func _start_timer(duration_sec: int, reward_coins: int) -> void:
 
 
 func _on_timer_started(duration_sec: int, _reward: int) -> void:
-	_focus_btn.text = "⏱ %s" % FocusTimerScript_format(duration_sec)
+	_focus_btn.text = FocusTimerScript_format(duration_sec)
 	_focus_cancel_btn.visible = true
 
 
 func _on_timer_tick(remaining_sec: int, _total_sec: int) -> void:
-	_focus_btn.text = "⏱ %s" % FocusTimerScript_format(remaining_sec)
+	_focus_btn.text = FocusTimerScript_format(remaining_sec)
 	_focus_cancel_btn.visible = true
 
 
 func _on_timer_completed(reward_coins: int, _mins: int) -> void:
-	_focus_btn.text = "⏱ 25:00"
+	_focus_btn.text = "25:00"
 	_focus_cancel_btn.visible = false
-	_show_toast("Study complete! +%d 🪙 earned!" % reward_coins)
+	_show_toast("Study complete! +%d coin earned!" % reward_coins)
 
 
 func _on_timer_cancelled() -> void:
-	_focus_btn.text = "⏱ 25:00"
+	_focus_btn.text = "25:00"
 	_focus_cancel_btn.visible = false
 	_show_toast("Focus session stopped")
 
@@ -748,14 +768,14 @@ func _refresh_selection_ui() -> void:
 			_select_upgrade_btn.visible = true
 			_select_max_lbl.visible = false
 			_select_upgrade_btn.disabled = not can_up
-			_select_upgrade_btn.text = ("⬆ Upgrade to Lv.%d (%s) · %d 🪙" % [p_lvl + 1, str(n_info.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d 🪙" % [p_lvl + 1, up_cost])
+			_select_upgrade_btn.text = ("Upgrade to Lv.%d (%s) · %d" % [p_lvl + 1, str(n_info.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d" % [p_lvl + 1, up_cost])
 		else:
 			_select_upgrade_btn.visible = false
 			_select_max_lbl.visible = true
 		if p_lvl > 1:
 			var prev_p_info: Dictionary = ItemCatalog.get_pet_level_info(_selected_pet_id, p_lvl - 1)
 			_select_downgrade_btn.visible = true
-			_select_downgrade_btn.text = "⬇ Switch to Lv.%d (%s)" % [p_lvl - 1, str(prev_p_info.get("name", ""))]
+			_select_downgrade_btn.text = "Switch to Lv.%d (%s)" % [p_lvl - 1, str(prev_p_info.get("name", ""))]
 		else:
 			_select_downgrade_btn.visible = false
 		return
@@ -777,7 +797,7 @@ func _refresh_selection_ui() -> void:
 	_select_park_btn.visible = is_parked
 	if is_parked:
 		var mode: String = _world.get_selected_park_mode()
-		_select_park_btn.text = "🚗 Slide Fully Inside" if mode == "half" else "🚗 Park Halfway Out"
+		_select_park_btn.text = "Slide Fully Inside" if mode == "half" else "Park Halfway Out"
 
 	if not next_id.is_empty() and ItemCatalog.has_item(next_id):
 		var next_info: Dictionary = ItemCatalog.get_item(next_id)
@@ -787,7 +807,7 @@ func _refresh_selection_ui() -> void:
 		_select_upgrade_btn.visible = true
 		_select_max_lbl.visible = false
 		_select_upgrade_btn.disabled = not can_up
-		_select_upgrade_btn.text = ("⬆ Upgrade to Lv.%d (%s) · %d 🪙" % [next_lvl, str(next_info.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d 🪙" % [next_lvl, up_cost])
+		_select_upgrade_btn.text = ("Upgrade to Lv.%d (%s) · %d" % [next_lvl, str(next_info.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d" % [next_lvl, up_cost])
 	else:
 		_select_upgrade_btn.visible = false
 		_select_max_lbl.visible = (lvl >= 3)
@@ -796,7 +816,7 @@ func _refresh_selection_ui() -> void:
 		var prev_info: Dictionary = ItemCatalog.get_item(prev_id)
 		var prev_lvl: int = int(prev_info.get("level", lvl - 1))
 		_select_downgrade_btn.visible = true
-		_select_downgrade_btn.text = "⬇ Switch to Lv.%d (%s)" % [prev_lvl, str(prev_info.get("name", ""))]
+		_select_downgrade_btn.text = "Switch to Lv.%d (%s)" % [prev_lvl, str(prev_info.get("name", ""))]
 	else:
 		_select_downgrade_btn.visible = false
 
@@ -832,7 +852,7 @@ func _refresh_habitat_box() -> void:
 	var pinfo: Dictionary = ItemCatalog.get_pet(host_pet_id)
 	if inh.is_empty():
 		if allowed_pets.size() > 1:
-			_select_habitat_box.add_child(CozyUITheme.make_label("🐾 Add a Dog (1 per house):", 12, CozyUITheme.COL_WOOD_MUTED))
+			_select_habitat_box.add_child(CozyUITheme.make_label("Add a Dog (1 per house):", 12, CozyUITheme.COL_WOOD_MUTED))
 			var brow: HBoxContainer = HBoxContainer.new()
 			brow.add_theme_constant_override("separation", 6)
 			_select_habitat_box.add_child(brow)
@@ -848,43 +868,44 @@ func _refresh_habitat_box() -> void:
 				var has_lv: bool = req_lv <= 0 or SaveManager.get_max_house_level() >= req_lv
 				var can_buy_d: bool = has_lv and (SaveManager.INFINITE_COINS_TEST_MODE or SaveManager.coins >= dcost)
 				var bbtn: Button = Button.new()
-				bbtn.text = ("%s · %d🪙" % [str(short_names.get(pid, "Dog")), dcost]) if has_lv else ("🔒 Lv.%d" % req_lv)
+				bbtn.text = ("%s · %d" % [str(short_names.get(pid, "Dog")), dcost]) if has_lv else ("Lv.%d" % req_lv)
 				bbtn.disabled = not can_buy_d
 				bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				bbtn.custom_minimum_size = Vector2(0, 36)
 				CozyUITheme.style_button(bbtn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 6, 5)
+				CozyUITheme.set_button_icon(bbtn, "coin" if has_lv else "lock", 14)
 				bbtn.pressed.connect(func() -> void:
 					var res: Dictionary = _world.add_inhabitant_to_host(host_uid, pid)
 					if bool(res.get("ok", false)):
 						var actor: Node3D = _world.get_habitat_pet_actor(host_uid)
 						if actor != null:
 							_world.iso_camera.focus_world_point(actor.position, 8.2)
-						_show_toast("Welcome %s! %s" % [str(res.get("name", pid)), str(res.get("sound", "🐶"))])
+						_show_toast("Welcome %s! %s" % [str(res.get("name", pid)), str(res.get("sound", ""))])
 						_refresh_selection_ui()
 					elif str(res.get("reason", "")) == "coins":
-						_show_toast("Need %d 🪙!" % int(res.get("cost", 1)))
+						_show_toast("Need %d coins!" % int(res.get("cost", 1)))
 				)
 				brow.add_child(bbtn)
 		else:
 			var cost: int = int(pinfo.get("cost", 1))
 			var can_buy: bool = SaveManager.INFINITE_COINS_TEST_MODE or SaveManager.coins >= cost
-			var emoji: String = "🐟" if host_pet_id == "pet_fish" else "🐌"
 			var short_nm: String = "Fish" if host_pet_id == "pet_fish" else "Snail"
 			var add_btn: Button = Button.new()
-			add_btn.text = ("%s Add %s · %d 🪙" % [emoji, short_nm, cost]) if can_buy else ("Need %d 🪙" % cost)
+			add_btn.text = ("Add %s · %d" % [short_nm, cost]) if can_buy else ("Need %d coins" % cost)
 			add_btn.disabled = not can_buy
 			add_btn.custom_minimum_size = Vector2(0, 40)
 			CozyUITheme.style_button(add_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 12, 6)
+			CozyUITheme.set_button_icon(add_btn, "coin", 16)
 			add_btn.pressed.connect(func() -> void:
 				var res: Dictionary = _world.add_inhabitant_to_host(host_uid, host_pet_id)
 				if bool(res.get("ok", false)):
 					var actor: Node3D = _world.get_habitat_pet_actor(host_uid)
 					if actor != null:
 						_world.iso_camera.focus_world_point(actor.position, 7.6)
-					_show_toast("Added %s! %s" % [str(res.get("name", host_pet_id)), str(res.get("sound", "✨"))])
+					_show_toast("Added %s! %s" % [str(res.get("name", host_pet_id)), str(res.get("sound", ""))])
 					_refresh_selection_ui()
 				elif str(res.get("reason", "")) == "coins":
-					_show_toast("Need %d 🪙!" % int(res.get("cost", 1)))
+					_show_toast("Need %d coins!" % int(res.get("cost", 1)))
 			)
 			_select_habitat_box.add_child(add_btn)
 	else:
@@ -912,19 +933,20 @@ func _refresh_habitat_box() -> void:
 
 		if imax == 1:
 			var find_p: Button = Button.new()
-			find_p.text = "🐾 Find"
+			find_p.text = "Find"
 			find_p.custom_minimum_size = Vector2(0, 32)
 			CozyUITheme.style_button(find_p, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 12, 10, 4)
+			CozyUITheme.set_button_icon(find_p, "paw", 14)
 			find_p.pressed.connect(func() -> void:
 				var factor: Node3D = _world.get_habitat_pet_actor(host_uid)
 				if factor != null:
 					factor.trigger_happy_hop()
 					_world.iso_camera.focus_world_point(factor.position, 8.2)
-					_show_toast("%s: %s" % [str(ilinfo.get("name", ipid)), str(ilinfo.get("sound", "🐶"))])
+					_show_toast("%s: %s" % [str(ilinfo.get("name", ipid)), str(ilinfo.get("sound", ""))])
 			)
 			hrow.add_child(find_p)
 		elif ilvl >= imax:
-			var mbadge: Label = CozyUITheme.make_label("★ MAX", 12, CozyUITheme.COL_GOLD_DARK, HORIZONTAL_ALIGNMENT_RIGHT)
+			var mbadge: Label = CozyUITheme.make_label("MAX", 12, CozyUITheme.COL_GOLD_DARK, HORIZONTAL_ALIGNMENT_RIGHT)
 			hrow.add_child(mbadge)
 
 		if ilvl < imax:
@@ -932,10 +954,11 @@ func _refresh_habitat_box() -> void:
 			var up_cost: int = int(ilinfo.get("upgrade_cost", 2))
 			var can_up: bool = SaveManager.INFINITE_COINS_TEST_MODE or SaveManager.coins >= up_cost
 			var up_btn: Button = Button.new()
-			up_btn.text = ("⬆ Upgrade to Lv.%d (%s) · %d 🪙" % [ilvl + 1, str(ninfo.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d 🪙" % [ilvl + 1, up_cost])
+			up_btn.text = ("Upgrade to Lv.%d (%s) · %d" % [ilvl + 1, str(ninfo.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d" % [ilvl + 1, up_cost])
 			up_btn.disabled = not can_up
 			up_btn.custom_minimum_size = Vector2(0, 38)
 			CozyUITheme.style_button(up_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 10, 5)
+			CozyUITheme.set_button_icon(up_btn, "arrow_up", 15)
 			up_btn.pressed.connect(func() -> void:
 				var ures: Dictionary = _world.upgrade_habitat_pet(host_uid)
 				if bool(ures.get("ok", false)):
@@ -944,24 +967,20 @@ func _refresh_habitat_box() -> void:
 					var uactor: Node3D = _world.get_habitat_pet_actor(host_uid)
 					if uactor != null:
 						_world.iso_camera.focus_world_point(uactor.position, 7.6)
-					if ipid == "pet_fish" and ul == 3:
-						_show_toast("Upgraded to %s (Lv.3)! 🦈✨" % unm)
-					elif ipid == "pet_snail" and ul == 3:
-						_show_toast("Upgraded to %s (Lv.3)! 🦄✨" % unm)
-					else:
-						_show_toast("Upgraded to %s (Lv.%d)! ✨" % [unm, ul])
+					_show_toast("Upgraded to %s (Lv.%d)!" % [unm, ul])
 					_refresh_selection_ui()
 				elif str(ures.get("reason", "")) == "coins":
-					_show_toast("Need %d 🪙 to upgrade!" % int(ures.get("cost", 1)))
+					_show_toast("Need %d coins to upgrade!" % int(ures.get("cost", 1)))
 			)
 			_select_habitat_box.add_child(up_btn)
 
 		if ilvl > 1:
 			var p_info_d: Dictionary = ItemCatalog.get_pet_level_info(ipid, ilvl - 1)
 			var dn_btn: Button = Button.new()
-			dn_btn.text = "⬇ Switch to Lv.%d (%s)" % [ilvl - 1, str(p_info_d.get("name", ""))]
+			dn_btn.text = "Switch to Lv.%d (%s)" % [ilvl - 1, str(p_info_d.get("name", ""))]
 			dn_btn.custom_minimum_size = Vector2(0, 34)
 			CozyUITheme.style_button(dn_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 12, 10, 4)
+			CozyUITheme.set_button_icon(dn_btn, "arrow_down", 14)
 			dn_btn.pressed.connect(func() -> void:
 				var dres: Dictionary = _world.downgrade_habitat_pet(host_uid)
 				if bool(dres.get("ok", false)):
@@ -974,7 +993,7 @@ func _refresh_habitat_box() -> void:
 func _on_prime_color_pressed(color_key: String) -> void:
 	if _world.set_selected_prime_color(color_key):
 		var cname: String = str((ItemCatalog.HOUSE_PRIME_COLORS[color_key] as Dictionary)["name"])
-		_show_toast("Roof painted %s! 🎨" % cname)
+		_show_toast("Roof painted %s!" % cname)
 		_refresh_selection_ui()
 
 
@@ -995,9 +1014,9 @@ func _on_downgrade_selected_pressed() -> void:
 func _on_toggle_park_pressed() -> void:
 	var mode: String = _world.toggle_selected_park_mode()
 	if mode == "in":
-		_show_toast("Pulled fully inside garage! 🚗")
+		_show_toast("Pulled fully inside garage!")
 	elif mode == "half":
-		_show_toast("Parked halfway in! 🚗")
+		_show_toast("Parked halfway in!")
 	_refresh_selection_ui()
 
 
@@ -1012,15 +1031,15 @@ func _on_upgrade_selected_pressed() -> void:
 		var new_info: Dictionary = ItemCatalog.get_item(new_id)
 		var lvl: int = int(res.get("level", 2))
 		if lvl == 2 and new_id == "cottage_lv2":
-			_show_toast("Lv.2 Cottage! Cat & Dog House unlocked in Pets 🐾")
+			_show_toast("Lv.2 Cottage! Cat & Dog House unlocked in Pets")
 		elif new_id == "dog_house_lv2":
-			_show_toast("Upgraded to Modern Dog House (Lv.2)! 🏡✨")
+			_show_toast("Upgraded to Modern Dog House (Lv.2)!")
 		elif new_id == "dog_house_lv3":
-			_show_toast("Upgraded to Dog Castle (Lv.3)! 🏰✨")
+			_show_toast("Upgraded to Dog Castle (Lv.3)!")
 		else:
-			_show_toast("Upgraded to %s (Lv.%d)! ✨" % [str(new_info.get("name", new_id)), lvl])
+			_show_toast("Upgraded to %s (Lv.%d)!" % [str(new_info.get("name", new_id)), lvl])
 	elif str(res.get("reason", "")) == "coins":
-		_show_toast("Need %d 🪙 to upgrade!" % int(res.get("cost", 1)))
+		_show_toast("Need %d coins to upgrade!" % int(res.get("cost", 1)))
 
 
 func _on_selection_cleared() -> void:
@@ -1063,12 +1082,12 @@ func _on_inventory_changed() -> void:
 
 func _refresh_hud_stats() -> void:
 	if _coins_lbl != null:
-		_coins_lbl.text = "🪙 %s" % SaveManager.get_coins_display()
+		_coins_lbl.text = SaveManager.get_coins_display()
 	if _streak_lbl != null:
-		_streak_lbl.text = "🔥 %dd" % SaveManager.streak_days
+		_streak_lbl.text = "%dd" % SaveManager.streak_days
 	if _bag_btn != null:
 		var bag_count: int = SaveManager.get_total_bag_count()
-		_bag_btn.text = "🎒 Bag (%d)" % bag_count if bag_count > 0 else "🎒 Bag"
+		_bag_btn.text = "Bag (%d)" % bag_count if bag_count > 0 else "Bag"
 	_refresh_night_button()
 
 

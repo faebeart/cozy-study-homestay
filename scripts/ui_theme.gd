@@ -16,6 +16,51 @@ const COL_SLATE: Color = Color("#7A8B99")
 const COL_DANGER: Color = Color("#C95149")
 const COL_DISABLED: Color = Color("#CFC4B4")
 
+static var _icon_cache: Dictionary = {}
+
+
+static func load_icon(icon_name: String) -> Texture2D:
+	if _icon_cache.has(icon_name):
+		return _icon_cache[icon_name] as Texture2D
+	var path: String = "res://assets/ui/%s.svg" % icon_name
+	var res: Resource = ResourceLoader.load(path)
+	if res is Texture2D:
+		_icon_cache[icon_name] = res
+		return res as Texture2D
+	return null
+
+
+static func make_icon_rect(icon_name: String, size_px: int = 18) -> TextureRect:
+	var tr_icon: TextureRect = TextureRect.new()
+	tr_icon.custom_minimum_size = Vector2(float(size_px), float(size_px))
+	tr_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tr_icon.texture = load_icon(icon_name)
+	return tr_icon
+
+
+static func set_button_icon(btn: Button, icon_name: String, size_px: int = 18) -> void:
+	btn.icon = load_icon(icon_name)
+	btn.expand_icon = true
+	btn.add_theme_constant_override("icon_max_width", size_px)
+	btn.add_theme_constant_override("h_separation", 6)
+
+
+static func make_icon_pill(icon_name: String, initial_text: String, bg: Color = COL_CREAM, border: Color = COL_WOOD_BORDER, font_size: int = 14, icon_px: int = 18, pad_h: int = 12, pad_v: int = 6) -> Dictionary:
+	var panel: PanelContainer = PanelContainer.new()
+	style_pill(panel, bg, border, pad_h, pad_v)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 5)
+	panel.add_child(row)
+	var icon_rect: TextureRect = make_icon_rect(icon_name, icon_px)
+	row.add_child(icon_rect)
+	var lbl: Label = make_label(initial_text, font_size, COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	row.add_child(lbl)
+	return {"panel": panel, "label": lbl, "icon": icon_rect}
+
 
 static func make_box(bg: Color, border: Color = COL_WOOD_BORDER, radius: int = 16, border_w: int = 2, pad_h: int = 14, pad_v: int = 10, shadow: bool = false) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = StyleBoxFlat.new()

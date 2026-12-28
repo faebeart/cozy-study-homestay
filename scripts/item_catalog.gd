@@ -511,7 +511,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_cat.glb",
 		"thumb": "res://assets/icons/pet_cat.png",
 		"desc": "Roams & naps near home",
-		"sound": "Meow! 🐱",
+		"sound": "Meow!",
 	},
 	"pet_cat_tuxedo": {
 		"name": "Tuxedo Cat",
@@ -523,7 +523,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_cat_tuxedo.glb",
 		"thumb": "res://assets/icons/pet_cat_tuxedo.png",
 		"desc": "Sleek white-mitten cat",
-		"sound": "Purr! 🐱",
+		"sound": "Purr!",
 	},
 	"pet_cat_calico": {
 		"name": "Calico Cat",
@@ -535,7 +535,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_cat_calico.glb",
 		"thumb": "res://assets/icons/pet_cat_calico.png",
 		"desc": "Sweet tri-color kitty",
-		"sound": "Mew! 🐾",
+		"sound": "Mew!",
 	},
 	"pet_dog_corgi": {
 		"name": "Sunny Corgi",
@@ -548,7 +548,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_dog_corgi.glb",
 		"thumb": "res://assets/icons/pet_dog_corgi.png",
 		"desc": "Chunky loaf · 1 per Dog House",
-		"sound": "Woof! 🐶",
+		"sound": "Woof!",
 	},
 	"pet_dog_shiba": {
 		"name": "Cream Shiba",
@@ -561,7 +561,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_dog_shiba.glb",
 		"thumb": "res://assets/icons/pet_dog_shiba.png",
 		"desc": "Curled-tail · 1 per Dog House",
-		"sound": "Arf! 🐕",
+		"sound": "Arf!",
 	},
 	"pet_dog_spotted": {
 		"name": "Patch Puppy",
@@ -574,7 +574,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_dog_spotted.glb",
 		"thumb": "res://assets/icons/pet_dog_spotted.png",
 		"desc": "Spotted pup · 1 per Dog House",
-		"sound": "Yip! 🐾",
+		"sound": "Yip!",
 	},
 	"pet_snail": {
 		"name": "Garden Snail",
@@ -587,7 +587,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_snail.glb",
 		"thumb": "res://assets/icons/pet_snail.png",
 		"desc": "1 per Garden Bed (tap bed!)",
-		"sound": "Munch! 🐌",
+		"sound": "Munch!",
 		"levels": {
 			1: {
 				"name": "Garden Snail",
@@ -595,7 +595,7 @@ const PETS: Dictionary = {
 				"thumb": "res://assets/icons/pet_snail.png",
 				"upgrade_cost": 2,
 				"desc": "Lives in Garden Bed!",
-				"sound": "Munch! 🐌",
+				"sound": "Munch!",
 			},
 			2: {
 				"name": "Blossom Snail",
@@ -603,14 +603,14 @@ const PETS: Dictionary = {
 				"thumb": "res://assets/icons/pet_snail_lv2.png",
 				"upgrade_cost": 4,
 				"desc": "Blossom crown in Garden Bed!",
-				"sound": "Bloom! 🌸🐌",
+				"sound": "Bloom!",
 			},
 			3: {
 				"name": "Unicorn Snail",
 				"model": "res://assets/models/pet_snail_lv3.glb",
 				"thumb": "res://assets/icons/pet_snail_lv3.png",
 				"desc": "Magical glowing unicorn snail!",
-				"sound": "Sparkle! 🦄🐌",
+				"sound": "Sparkle!",
 			},
 		},
 	},
@@ -625,7 +625,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_fish.glb",
 		"thumb": "res://assets/icons/pet_fish.png",
 		"desc": "1 per Cozy Pond (tap pond!)",
-		"sound": "Blub! 🐟",
+		"sound": "Blub!",
 		"levels": {
 			1: {
 				"name": "Pond Goldfish",
@@ -635,7 +635,7 @@ const PETS: Dictionary = {
 				"swim_y": 0.064,
 				"orbit_r": 0.40,
 				"desc": "Swims in Cozy Pond!",
-				"sound": "Blub! 🐟",
+				"sound": "Blub!",
 			},
 			2: {
 				"name": "Giant Koi",
@@ -645,7 +645,7 @@ const PETS: Dictionary = {
 				"swim_y": 0.058,
 				"orbit_r": 0.37,
 				"desc": "Big fancy spotted koi!",
-				"sound": "Splash! 🐠",
+				"sound": "Splash!",
 			},
 			3: {
 				"name": "Cozy Shark",
@@ -654,7 +654,7 @@ const PETS: Dictionary = {
 				"swim_y": 0.052,
 				"orbit_r": 0.33,
 				"desc": "Mini shark boss of the pond!",
-				"sound": "Chomp! 🦈",
+				"sound": "Chomp!",
 			},
 		},
 	},
@@ -668,7 +668,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_rabbit_white.glb",
 		"thumb": "res://assets/icons/pet_rabbit_white.png",
 		"desc": "Hops in Rabbit Cage!",
-		"sound": "*sniff* 🐰",
+		"sound": "*sniff*",
 	},
 	"pet_rabbit_lop": {
 		"name": "Cinnamon Lop",
@@ -680,7 +680,7 @@ const PETS: Dictionary = {
 		"model": "res://assets/models/pet_rabbit_lop.glb",
 		"thumb": "res://assets/icons/pet_rabbit_lop.png",
 		"desc": "Floppy-eared cage bunny!",
-		"sound": "*hop!* 🐇",
+		"sound": "*hop!*",
 	},
 }
 
@@ -853,7 +853,7 @@ func get_pet_level_info(pet_id: String, level: int = 1) -> Dictionary:
 		"model": str(info.get("model", "")),
 		"thumb": str(info.get("thumb", "")),
 		"desc": str(info.get("desc", "")),
-		"sound": str(info.get("sound", "🐾")),
+		"sound": str(info.get("sound", "")),
 	}
 
 
