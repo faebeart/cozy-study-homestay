@@ -9,10 +9,26 @@ signal pet_upgrade_requested(pet_id: String)
 signal habitat_pet_buy_requested(pet_id: String)
 signal habitat_pet_find_requested(pet_id: String)
 
+const TOUCH_SCROLL_DEADZONE: float = 10.0
+
 var _current_category: String = "all"
 var _coins_lbl: Label = null
+var _tab_scroll: ScrollContainer = null
+var _tabs_row: HBoxContainer = null
+var _scroll: ScrollContainer = null
 var _grid: GridContainer = null
 var _tab_buttons: Dictionary = {}
+
+var _touch_target: String = ""
+var _touch_idx: int = -1
+var _touch_start: Vector2 = Vector2.ZERO
+var _touch_last: Vector2 = Vector2.ZERO
+var _touch_dragging: bool = false
+var _grid_scroll_f: float = 0.0
+var _grid_vel: float = 0.0
+var _tab_scroll_f: float = 0.0
+var _tab_vel: float = 0.0
+var _suppress_click_until_ms: int = 0
 
 
 func _ready() -> void:
@@ -74,16 +90,17 @@ func _build_ui() -> void:
 	header.add_child(close_btn)
 
 	# Scrollable horizontal tab bar so tabs fit comfortably on portrait phones!
-	var tab_scroll: ScrollContainer = ScrollContainer.new()
-	tab_scroll.scroll_deadzone = 12
-	tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	vbox.add_child(tab_scroll)
+	_tab_scroll = ScrollContainer.new()
+	_tab_scroll.follow_focus = false
+	_tab_scroll.scroll_deadzone = 1000
+	_tab_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_tab_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	vbox.add_child(_tab_scroll)
 
-	var tabs_row: HBoxContainer = HBoxContainer.new()
-	tabs_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs_row.add_theme_constant_override("separation", 6)
-	tab_scroll.add_child(tabs_row)
+	_tabs_row = HBoxContainer.new()
+	_tabs_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs_row.add_theme_constant_override("separation", 6)
+	_tab_scroll.add_child(_tabs_row)
 
 	var tab_defs: Array = [
 		["all", "All"],
@@ -102,42 +119,193 @@ func _build_ui() -> void:
 		btn.text = lbl
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(_select_category.bind(cat))
-		tabs_row.add_child(btn)
+		_tabs_row.add_child(btn)
 		_tab_buttons[cat] = btn
+	_configure_touch_scroll_children(_tabs_row)
 
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.scroll_deadzone = 12
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	vbox.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.follow_focus = false
+	_scroll.scroll_deadzone = 1000
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(_scroll)
 
 	_grid = GridContainer.new()
 	_grid.columns = 2
 	_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_grid.add_theme_constant_override("h_separation", 10)
 	_grid.add_theme_constant_override("v_separation", 10)
-	scroll.add_child(_grid)
+	_scroll.add_child(_grid)
 
 	_update_tab_styles()
 	_rebuild_cards()
+
+
+func _process(delta: float) -> void:
+	if not visible or _touch_dragging:
+		return
+	var friction: float = exp(-7.5 * delta)
+	if _scroll != null and _grid != null and absf(_grid_vel) > 12.0:
+		var max_v: float = maxf(0.0, _grid.size.y - _scroll.size.y)
+		_grid_scroll_f += _grid_vel * delta
+		if _grid_scroll_f <= 0.0:
+			_grid_scroll_f = 0.0
+			_grid_vel = 0.0
+		elif _grid_scroll_f >= max_v:
+			_grid_scroll_f = max_v
+			_grid_vel = 0.0
+		else:
+			_grid_vel *= friction
+		_scroll.scroll_vertical = roundi(_grid_scroll_f)
+	elif absf(_grid_vel) > 0.0:
+		_grid_vel = 0.0
+
+	if _tab_scroll != null and _tabs_row != null and absf(_tab_vel) > 12.0:
+		var max_h: float = maxf(0.0, _tabs_row.size.x - _tab_scroll.size.x)
+		_tab_scroll_f += _tab_vel * delta
+		if _tab_scroll_f <= 0.0:
+			_tab_scroll_f = 0.0
+			_tab_vel = 0.0
+		elif _tab_scroll_f >= max_h:
+			_tab_scroll_f = max_h
+			_tab_vel = 0.0
+		else:
+			_tab_vel *= friction
+		_tab_scroll.scroll_horizontal = roundi(_tab_scroll_f)
+	elif absf(_tab_vel) > 0.0:
+		_tab_vel = 0.0
+
+
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		if _was_just_swiping():
+			get_viewport().set_input_as_handled()
+		return
+
+	if event is InputEventScreenTouch:
+		var ev: InputEventScreenTouch = event as InputEventScreenTouch
+		if ev.pressed:
+			if _touch_idx == -1:
+				var hit_grid: bool = false
+				if _scroll != null and _scroll.get_global_rect().has_point(ev.position):
+					var vbar: VScrollBar = _scroll.get_v_scroll_bar()
+					var on_vbar: bool = vbar != null and vbar.visible and vbar.get_global_rect().has_point(ev.position)
+					if not on_vbar:
+						hit_grid = true
+				if hit_grid:
+					_touch_target = "grid"
+					_touch_idx = ev.index
+					_touch_start = ev.position
+					_touch_last = ev.position
+					_touch_dragging = false
+					_grid_scroll_f = float(_scroll.scroll_vertical)
+					_grid_vel = 0.0
+				elif _tab_scroll != null and _tab_scroll.get_global_rect().has_point(ev.position):
+					_touch_target = "tabs"
+					_touch_idx = ev.index
+					_touch_start = ev.position
+					_touch_last = ev.position
+					_touch_dragging = false
+					_tab_scroll_f = float(_tab_scroll.scroll_horizontal)
+					_tab_vel = 0.0
+		elif ev.index == _touch_idx:
+			if _touch_dragging:
+				_suppress_click_until_ms = Time.get_ticks_msec() + 180
+				get_viewport().set_input_as_handled()
+			_touch_target = ""
+			_touch_idx = -1
+			_touch_dragging = false
+		return
+
+	if event is InputEventScreenDrag:
+		var dev: InputEventScreenDrag = event as InputEventScreenDrag
+		if dev.index != _touch_idx or _touch_target == "":
+			return
+		var delta: Vector2 = dev.position - _touch_last
+		var total: Vector2 = dev.position - _touch_start
+		if not _touch_dragging:
+			var start_drag: bool = false
+			if _touch_target == "grid":
+				start_drag = absf(total.y) >= TOUCH_SCROLL_DEADZONE or total.length() >= TOUCH_SCROLL_DEADZONE
+			elif _touch_target == "tabs":
+				start_drag = absf(total.x) >= TOUCH_SCROLL_DEADZONE
+			if start_drag:
+				_touch_dragging = true
+				if _touch_target == "grid" and _scroll != null:
+					_grid_scroll_f = float(_scroll.scroll_vertical)
+				elif _touch_target == "tabs" and _tab_scroll != null:
+					_tab_scroll_f = float(_tab_scroll.scroll_horizontal)
+				var fo: Control = get_viewport().gui_get_focus_owner()
+				if fo != null:
+					fo.release_focus()
+		if _touch_dragging:
+			var dt: float = maxf(get_process_delta_time(), 0.008)
+			if _touch_target == "grid" and _scroll != null and _grid != null:
+				var max_v: float = maxf(0.0, _grid.size.y - _scroll.size.y)
+				_grid_scroll_f = clampf(_grid_scroll_f - delta.y, 0.0, max_v)
+				_scroll.scroll_vertical = roundi(_grid_scroll_f)
+				_grid_vel = clampf(lerpf(_grid_vel, -delta.y / dt, 0.45), -2200.0, 2200.0)
+			elif _touch_target == "tabs" and _tab_scroll != null and _tabs_row != null:
+				var max_h: float = maxf(0.0, _tabs_row.size.x - _tab_scroll.size.x)
+				_tab_scroll_f = clampf(_tab_scroll_f - delta.x, 0.0, max_h)
+				_tab_scroll.scroll_horizontal = roundi(_tab_scroll_f)
+				_tab_vel = clampf(lerpf(_tab_vel, -delta.x / dt, 0.45), -2200.0, 2200.0)
+			_touch_last = dev.position
+			get_viewport().set_input_as_handled()
+
+
+func _was_just_swiping() -> bool:
+	return _touch_dragging or Time.get_ticks_msec() < _suppress_click_until_ms
+
+
+func _clear_touch_state() -> void:
+	_touch_target = ""
+	_touch_idx = -1
+	_touch_dragging = false
+	_grid_vel = 0.0
+	_tab_vel = 0.0
+
+
+func _reset_grid_scroll() -> void:
+	_clear_touch_state()
+	_grid_scroll_f = 0.0
+	if _scroll != null:
+		_scroll.scroll_vertical = 0
+
+
+func _configure_touch_scroll_children(node: Node) -> void:
+	for child: Node in node.get_children():
+		if child is BaseButton:
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_PASS
+		elif child is Control:
+			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_configure_touch_scroll_children(child)
 
 
 func open_shop(category: String = "all") -> void:
 	_current_category = category
 	_update_tab_styles()
 	_rebuild_cards()
+	_reset_grid_scroll()
 	visible = true
 
 
 func hide_shop() -> void:
+	_clear_touch_state()
 	visible = false
 	closed.emit()
 
 
 func _select_category(cat: String) -> void:
+	if _was_just_swiping():
+		return
 	_current_category = cat
 	_update_tab_styles()
 	_rebuild_cards()
+	_reset_grid_scroll()
 
 
 func _update_tab_styles() -> void:
@@ -188,6 +356,8 @@ func _rebuild_cards() -> void:
 		var empty_lbl: Label = CozyUITheme.make_label("Your bag is empty!\nBuy items to place them.", 14, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_grid.add_child(empty_lbl)
+
+	_configure_touch_scroll_children(_grid)
 
 
 func _create_item_card(item_id: String) -> PanelContainer:
@@ -274,6 +444,8 @@ func _create_item_card(item_id: String) -> PanelContainer:
 		place_btn.text = "Place (%d)" % owned
 		CozyUITheme.style_button(place_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 13, 8, 6)
 		place_btn.pressed.connect(func() -> void:
+			if _was_just_swiping():
+				return
 			hide_shop()
 			item_place_requested.emit(item_id)
 		)
@@ -285,6 +457,8 @@ func _create_item_card(item_id: String) -> PanelContainer:
 		CozyUITheme.style_button(buy_more_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 11, 12, 8, 4)
 		CozyUITheme.set_button_icon(buy_more_btn, "coin", 15)
 		buy_more_btn.pressed.connect(func() -> void:
+			if _was_just_swiping():
+				return
 			if SaveManager.buy_item_bundle(item_id):
 				item_bought.emit(item_id, bundle)
 		)
@@ -299,6 +473,8 @@ func _create_item_card(item_id: String) -> PanelContainer:
 		CozyUITheme.style_button(buy_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 11, 13, 8, 7)
 		CozyUITheme.set_button_icon(buy_btn, "coin", 16)
 		buy_btn.pressed.connect(func() -> void:
+			if _was_just_swiping():
+				return
 			if SaveManager.buy_item_bundle(item_id):
 				item_bought.emit(item_id, bundle)
 				hide_shop()
@@ -428,6 +604,8 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 			CozyUITheme.style_button(add_hb, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 8, 7)
 			CozyUITheme.set_button_icon(add_hb, "coin", 15)
 			add_hb.pressed.connect(func() -> void:
+				if _was_just_swiping():
+					return
 				hide_shop()
 				habitat_pet_buy_requested.emit(pet_id)
 			)
@@ -438,6 +616,8 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 			CozyUITheme.style_button(full_hb, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 12, 8, 6)
 			CozyUITheme.set_button_icon(full_hb, "check", 14)
 			full_hb.pressed.connect(func() -> void:
+				if _was_just_swiping():
+					return
 				hide_shop()
 				habitat_pet_find_requested.emit(pet_id)
 			)
@@ -452,6 +632,8 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 			CozyUITheme.style_button(up_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 6, 6)
 			CozyUITheme.set_button_icon(up_btn, "arrow_up", 14)
 			up_btn.pressed.connect(func() -> void:
+				if _was_just_swiping():
+					return
 				hide_shop()
 				pet_upgrade_requested.emit(pet_id)
 			)
@@ -462,6 +644,8 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 		CozyUITheme.style_button(find_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 12, 8, 6)
 		CozyUITheme.set_button_icon(find_btn, "star" if (max_lvl > 1 and cur_lvl >= max_lvl) else "check", 14)
 		find_btn.pressed.connect(func() -> void:
+			if _was_just_swiping():
+				return
 			hide_shop()
 			pet_find_requested.emit(pet_id)
 		)
@@ -501,6 +685,8 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 		CozyUITheme.style_button(adopt_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 13, 8, 7)
 		CozyUITheme.set_button_icon(adopt_btn, "coin", 15)
 		adopt_btn.pressed.connect(func() -> void:
+			if _was_just_swiping():
+				return
 			if SaveManager.adopt_pet(pet_id):
 				hide_shop()
 				pet_adopted.emit(pet_id)

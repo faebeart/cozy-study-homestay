@@ -129,12 +129,17 @@ func _setup_environment() -> void:
 	# Zero-rebake solid sky color & color ambient for silky-smooth Day/Night transitions on mobile!
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color("#87CEEB")
+	_env.background_color = Color("#62B8EB")
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("#F2F8FF")
-	_env.ambient_light_energy = 0.64
+	_env.ambient_light_color = Color("#B8D2F0")
+	_env.ambient_light_energy = 0.28
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	_env.tonemap_mode = Environment.TONE_MAPPER_ACES
+	_env.tonemap_exposure = 0.92
+	_env.adjustment_enabled = true
+	_env.adjustment_brightness = 0.96
+	_env.adjustment_contrast = 1.16
+	_env.adjustment_saturation = 1.28
 	_env.glow_enabled = not OS.has_feature("web")
 	_env.glow_intensity = 0.42
 	_env.glow_bloom = 0.12
@@ -148,8 +153,8 @@ func _setup_environment() -> void:
 func _setup_lights() -> void:
 	_sun_light = DirectionalLight3D.new()
 	_sun_light.name = "CozySun"
-	_sun_light.light_color = Color("#FFF6E3")
-	_sun_light.light_energy = 1.32
+	_sun_light.light_color = Color("#FFE8BE")
+	_sun_light.light_energy = 0.94
 	_sun_light.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
 	_sun_light.shadow_enabled = true
 	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -159,8 +164,8 @@ func _setup_lights() -> void:
 
 	_fill_light = DirectionalLight3D.new()
 	_fill_light.name = "SkyFill"
-	_fill_light.light_color = Color("#CDE8FF")
-	_fill_light.light_energy = 0.32
+	_fill_light.light_color = Color("#9AC0EC")
+	_fill_light.light_energy = 0.14
 	_fill_light.rotation_degrees = Vector3(-35.0, 145.0, 0.0)
 	_fill_light.shadow_enabled = false
 	add_child(_fill_light)
@@ -237,17 +242,21 @@ func set_night_mode(night: bool, instant: bool = false) -> void:
 func _apply_night_factor(f: float) -> void:
 	_night_factor = f
 	if _env != null:
-		_env.background_color = Color("#87CEEB").lerp(Color("#162344"), f)
-		_env.ambient_light_color = Color("#F2F8FF").lerp(Color("#41598F"), f)
-		_env.ambient_light_energy = lerpf(0.64, 0.38, f)
+		_env.background_color = Color("#62B8EB").lerp(Color("#162344"), f)
+		_env.ambient_light_color = Color("#B8D2F0").lerp(Color("#41598F"), f)
+		_env.ambient_light_energy = lerpf(0.28, 0.38, f)
+		_env.tonemap_exposure = lerpf(0.92, 1.04, f)
+		_env.adjustment_brightness = lerpf(0.96, 1.02, f)
+		_env.adjustment_contrast = lerpf(1.16, 1.06, f)
+		_env.adjustment_saturation = lerpf(1.28, 1.10, f)
 		_env.glow_intensity = lerpf(0.42, 0.98, f)
 		_env.glow_bloom = lerpf(0.12, 0.25, f)
 	if _sun_light != null:
-		_sun_light.light_color = Color("#FFF6E3").lerp(Color("#9BB8F0"), f)
-		_sun_light.light_energy = lerpf(1.32, 0.40, f)
+		_sun_light.light_color = Color("#FFE8BE").lerp(Color("#9BB8F0"), f)
+		_sun_light.light_energy = lerpf(0.94, 0.40, f)
 	if _fill_light != null:
-		_fill_light.light_color = Color("#CDE8FF").lerp(Color("#3C5280"), f)
-		_fill_light.light_energy = lerpf(0.32, 0.18, f)
+		_fill_light.light_color = Color("#9AC0EC").lerp(Color("#3C5280"), f)
+		_fill_light.light_energy = lerpf(0.14, 0.18, f)
 	var emit_strength: float = lerpf(0.65, 3.8, f)
 	for gm: BaseMaterial3D in _glow_materials:
 		if is_instance_valid(gm):
@@ -264,7 +273,7 @@ func _setup_meadow() -> void:
 	var outer_mesh: PlaneMesh = PlaneMesh.new()
 	outer_mesh.size = Vector2(64.0, 64.0)
 	var outer_mat: StandardMaterial3D = StandardMaterial3D.new()
-	outer_mat.albedo_color = Color("#63AC41")
+	outer_mat.albedo_color = Color("#498C30")
 	outer_mat.roughness = 0.96
 	outer_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	var outer_grass: MeshInstance3D = MeshInstance3D.new()
@@ -281,9 +290,9 @@ func _setup_meadow() -> void:
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
 
-uniform vec3 color_a : source_color = vec3(0.494, 0.784, 0.314);
-uniform vec3 color_b : source_color = vec3(0.455, 0.745, 0.286);
-uniform vec3 border_col : source_color = vec3(0.659, 0.847, 0.486);
+uniform vec3 color_a : source_color = vec3(0.36, 0.65, 0.22);
+uniform vec3 color_b : source_color = vec3(0.315, 0.595, 0.19);
+uniform vec3 border_col : source_color = vec3(0.49, 0.72, 0.33);
 
 void fragment() {
 	vec2 tile_uv = UV * 16.0;
