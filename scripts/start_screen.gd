@@ -1,0 +1,178 @@
+extends Control
+
+signal enter_pressed()
+signal start_focus_pressed()
+signal showcase_pressed()
+signal reset_confirmed()
+
+var _coins_lbl: Label = null
+var _streak_lbl: Label = null
+var _mins_lbl: Label = null
+var _reset_btn: Button = null
+var _reset_armed: bool = false
+var _reset_timer: Timer = null
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	_build_ui()
+	SaveManager.coins_changed.connect(_on_stats_updated)
+	SaveManager.stats_changed.connect(_on_stats_updated_noarg)
+	refresh_stats()
+
+
+func _build_ui() -> void:
+	# Subtle bottom vignette so the title card pops while keeping the orbiting 3D cottage clear
+	var root_margin: MarginContainer = MarginContainer.new()
+	root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root_margin.add_theme_constant_override("margin_left", 22)
+	root_margin.add_theme_constant_override("margin_right", 22)
+	root_margin.add_theme_constant_override("margin_top", 44)
+	root_margin.add_theme_constant_override("margin_bottom", 34)
+	add_child(root_margin)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 12)
+	root_margin.add_child(vbox)
+
+	# Floating Title Banner at top
+	var title_card: PanelContainer = PanelContainer.new()
+	CozyUITheme.style_card(title_card, Color(1.0, 0.973, 0.922, 0.93), CozyUITheme.COL_WOOD_BORDER, 24, 18)
+	vbox.add_child(title_card)
+
+	var title_vbox: VBoxContainer = VBoxContainer.new()
+	title_vbox.add_theme_constant_override("separation", 4)
+	title_card.add_child(title_vbox)
+
+	var title_lbl: Label = CozyUITheme.make_label("🏡 Cozy Study Homestead", 24, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	title_vbox.add_child(title_lbl)
+
+	var sub_lbl: Label = CozyUITheme.make_label("Focus 25 mins · Earn Coins · Grow Your Garden", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	title_vbox.add_child(sub_lbl)
+
+	# Middle spacer lets the orbiting 3D Homestead shine!
+	var spacer: Control = Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_child(spacer)
+
+	# Bottom cozy action card
+	var action_card: PanelContainer = PanelContainer.new()
+	CozyUITheme.style_card(action_card, Color(1.0, 0.973, 0.922, 0.95), CozyUITheme.COL_WOOD_BORDER, 24, 18)
+	vbox.add_child(action_card)
+
+	var av: VBoxContainer = VBoxContainer.new()
+	av.add_theme_constant_override("separation", 12)
+	action_card.add_child(av)
+
+	# Live stat pills row
+	var stats_row: HBoxContainer = HBoxContainer.new()
+	stats_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	stats_row.add_theme_constant_override("separation", 8)
+	av.add_child(stats_row)
+
+	var c_pill: PanelContainer = PanelContainer.new()
+	CozyUITheme.style_pill(c_pill, Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 10, 5)
+	_coins_lbl = CozyUITheme.make_label("🪙 3", 14, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	c_pill.add_child(_coins_lbl)
+	stats_row.add_child(c_pill)
+
+	var s_pill: PanelContainer = PanelContainer.new()
+	CozyUITheme.style_pill(s_pill, Color("#FFE4D6"), CozyUITheme.COL_TERRACOTTA, 10, 5)
+	_streak_lbl = CozyUITheme.make_label("🔥 1d", 14, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	s_pill.add_child(_streak_lbl)
+	stats_row.add_child(s_pill)
+
+	var m_pill: PanelContainer = PanelContainer.new()
+	CozyUITheme.style_pill(m_pill, Color("#E3F1DF"), CozyUITheme.COL_SAGE, 10, 5)
+	_mins_lbl = CozyUITheme.make_label("⏱ 0m", 14, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
+	m_pill.add_child(_mins_lbl)
+	stats_row.add_child(m_pill)
+
+	# Primary Enter button
+	var enter_btn: Button = Button.new()
+	enter_btn.text = "▶  Enter Homestead"
+	enter_btn.custom_minimum_size = Vector2(0, 52)
+	CozyUITheme.style_button(enter_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 18, 18, 12)
+	enter_btn.pressed.connect(func() -> void:
+		_disarm_reset()
+		enter_pressed.emit()
+	)
+	av.add_child(enter_btn)
+
+	# Secondary Start Focus button
+	var focus_btn: Button = Button.new()
+	focus_btn.text = "⏱  Start 25:00 Focus Now  (+1 🪙)"
+	focus_btn.custom_minimum_size = Vector2(0, 46)
+	CozyUITheme.style_button(focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 15, 16, 10)
+	focus_btn.pressed.connect(func() -> void:
+		_disarm_reset()
+		start_focus_pressed.emit()
+	)
+	av.add_child(focus_btn)
+
+	# Showcase Map button
+	var showcase_btn: Button = Button.new()
+	showcase_btn.text = "🏛️  Showcase Map"
+	showcase_btn.custom_minimum_size = Vector2(0, 42)
+	CozyUITheme.style_button(showcase_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 16, 14, 16, 8)
+	showcase_btn.pressed.connect(func() -> void:
+		_disarm_reset()
+		showcase_pressed.emit()
+	)
+	av.add_child(showcase_btn)
+
+	# Subtle reset button with 2-tap confirm
+	var reset_row: HBoxContainer = HBoxContainer.new()
+	reset_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	av.add_child(reset_row)
+
+	_reset_btn = Button.new()
+	_reset_btn.text = "Reset Garden"
+	CozyUITheme.style_button(_reset_btn, Color.TRANSPARENT, Color(0.78, 0.32, 0.28, 0.12), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 12, 12, 4)
+	_reset_btn.pressed.connect(_on_reset_pressed)
+	reset_row.add_child(_reset_btn)
+
+	_reset_timer = Timer.new()
+	_reset_timer.one_shot = true
+	_reset_timer.wait_time = 4.0
+	_reset_timer.timeout.connect(_disarm_reset)
+	add_child(_reset_timer)
+
+
+func _on_reset_pressed() -> void:
+	if not _reset_armed:
+		_reset_armed = true
+		_reset_btn.text = "Tap again to confirm reset"
+		CozyUITheme.style_button(_reset_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.1), Color.WHITE, Color.TRANSPARENT, 12, 12, 14, 5)
+		_reset_timer.start()
+	else:
+		_disarm_reset()
+		reset_confirmed.emit()
+
+
+func _disarm_reset() -> void:
+	_reset_armed = false
+	if _reset_timer != null:
+		_reset_timer.stop()
+	if _reset_btn != null:
+		_reset_btn.text = "Reset Garden"
+		CozyUITheme.style_button(_reset_btn, Color.TRANSPARENT, Color(0.78, 0.32, 0.28, 0.12), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 12, 12, 4)
+
+
+func _on_stats_updated(_coins: int) -> void:
+	refresh_stats()
+
+
+func _on_stats_updated_noarg() -> void:
+	refresh_stats()
+
+
+func refresh_stats() -> void:
+	if _coins_lbl != null:
+		_coins_lbl.text = "🪙 %s" % SaveManager.get_coins_display()
+	if _streak_lbl != null:
+		_streak_lbl.text = "🔥 %dd" % SaveManager.streak_days
+	if _mins_lbl != null:
+		_mins_lbl.text = "⏱ %dm" % SaveManager.total_study_minutes

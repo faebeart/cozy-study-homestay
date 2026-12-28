@@ -1,0 +1,483 @@
+extends Node
+
+signal coins_changed(new_coins: int)
+signal inventory_changed()
+signal stats_changed()
+signal pets_changed()
+signal night_mode_changed(is_night: bool)
+
+const DEFAULT_SAVE_PATH: String = "user://homestead_save.json"
+const INFINITE_COINS_TEST_MODE: bool = true
+
+var save_path: String = DEFAULT_SAVE_PATH
+var coins: int = 999999 if INFINITE_COINS_TEST_MODE else 3
+var streak_days: int = 1
+var last_study_date: String = ""
+var total_study_minutes: int = 0
+var inventory: Dictionary = {}
+var placed_objects: Array = []
+var adopted_pets: Array[String] = []
+var pet_levels: Dictionary = {} # pet_id -> int
+var highest_house_level: int = 1
+var is_night: bool = false
+var next_uid: int = 2
+var active_timer: Dictionary = {
+	"running": false,
+	"end_unix": 0.0,
+	"duration_sec": 0,
+	"reward_coins": 1,
+}
+
+
+func _ready() -> void:
+	load_game()
+
+
+func _init_default_state() -> void:
+	coins = 999999 if INFINITE_COINS_TEST_MODE else 3
+	streak_days = 1
+	last_study_date = ""
+	total_study_minutes = 0
+	inventory = {}
+	adopted_pets = []
+	pet_levels = {}
+	highest_house_level = 1
+	is_night = false
+	placed_objects = [
+		{
+			"uid": 1,
+			"item_id": "cottage_lv1",
+			"gx": 6,
+			"gz": 5,
+			"rot": 0,
+		},
+	]
+	next_uid = 2
+	active_timer = {
+		"running": false,
+		"end_unix": 0.0,
+		"duration_sec": 0,
+		"reward_coins": 1,
+	}
+
+
+func load_game(custom_path: String = "") -> void:
+	if not custom_path.is_empty():
+		save_path = custom_path
+	if not FileAccess.file_exists(save_path):
+		_init_default_state()
+		save_game()
+		_emit_all()
+		return
+
+	var file: FileAccess = FileAccess.open(save_path, FileAccess.READ)
+	if file == null:
+		_init_default_state()
+		_emit_all()
+		return
+
+	var raw_text: String = file.get_as_text()
+	file.close()
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		_init_default_state()
+		_emit_all()
+		return
+
+	var d: Dictionary = parsed as Dictionary
+	coins = 999999 if INFINITE_COINS_TEST_MODE else int(d.get("coins", 3))
+	streak_days = int(d.get("streak_days", 1))
+	last_study_date = str(d.get("last_study_date", ""))
+	total_study_minutes = int(d.get("total_study_minutes", 0))
+	highest_house_level = max(1, int(d.get("highest_house_level", 1)))
+	is_night = bool(d.get("is_night", false))
+	next_uid = int(d.get("next_uid", 2))
+
+	inventory = {}
+	var raw_inv: Variant = d.get("inventory", {})
+	if typeof(raw_inv) == TYPE_DICTIONARY:
+		var inv_dict: Dictionary = raw_inv as Dictionary
+		for k: Variant in inv_dict.keys():
+			var count: int = int(inv_dict[k])
+			if count > 0:
+				inventory[str(k)] = count
+
+	placed_objects = []
+	var raw_placed: Variant = d.get("placed_objects", [])
+	if typeof(raw_placed) == TYPE_ARRAY:
+		var arr: Array = raw_placed as Array
+		for entry: Variant in arr:
+			if typeof(entry) == TYPE_DICTIONARY:
+				var ed: Dictionary = entry as Dictionary
+				var item_id: String = str(ed.get("item_id", ""))
+				if ItemCatalog.has_item(item_id):
+					var uid: int = int(ed.get("uid", next_uid))
+					if uid >= next_uid:
+						next_uid = uid + 1
+					var entry_out: Dictionary = {
+						"uid": uid,
+						"item_id": item_id,
+						"gx": int(ed.get("gx", 0)),
+						"gz": int(ed.get("gz", 0)),
+						"rot": posmod(int(ed.get("rot", 0)), 4),
+					}
+					if ed.has("prime_color"):
+						entry_out["prime_color"] = str(ed["prime_color"])
+					if ed.has("parked_garage_uid"):
+						entry_out["parked_garage_uid"] = int(ed["parked_garage_uid"])
+					if ed.has("park_mode"):
+						entry_out["park_mode"] = str(ed["park_mode"])
+					if ed.has("inhabitant") and typeof(ed["inhabitant"]) == TYPE_DICTIONARY:
+						var inh: Dictionary = ed["inhabitant"] as Dictionary
+						var inh_pid: String = str(inh.get("pet_id", ""))
+						if ItemCatalog.has_pet(inh_pid):
+							var inh_max: int = ItemCatalog.get_pet_max_level(inh_pid)
+							entry_out["inhabitant"] = {
+								"pet_id": inh_pid,
+								"level": clampi(int(inh.get("level", 1)), 1, inh_max),
+							}
+					placed_objects.append(entry_out)
+					if item_id.begins_with("cottage_"):
+						var ci: Dictionary = ItemCatalog.get_item(item_id)
+						highest_house_level = max(highest_house_level, int(ci.get("level", 1)))
+
+	adopted_pets = []
+	var raw_pets: Variant = d.get("adopted_pets", [])
+	if typeof(raw_pets) == TYPE_ARRAY:
+		for p_var: Variant in (raw_pets as Array):
+			var pid: String = str(p_var)
+			if ItemCatalog.has_pet(pid) and not adopted_pets.has(pid):
+				adopted_pets.append(pid)
+
+	pet_levels = {}
+	var raw_pet_levels: Variant = d.get("pet_levels", {})
+	if typeof(raw_pet_levels) == TYPE_DICTIONARY:
+		var pld: Dictionary = raw_pet_levels as Dictionary
+		for pk: Variant in pld.keys():
+			var pid_k: String = str(pk)
+			if ItemCatalog.has_pet(pid_k):
+				var max_l: int = ItemCatalog.get_pet_max_level(pid_k)
+				pet_levels[pid_k] = clampi(int(pld[pk]), 1, max_l)
+
+	# Legacy migration: move global pet_snail into first unoccupied garden_bed_lv1!
+	if adopted_pets.has("pet_snail"):
+		adopted_pets.erase("pet_snail")
+		var mig_lvl: int = clampi(int(pet_levels.get("pet_snail", 1)), 1, ItemCatalog.get_pet_max_level("pet_snail"))
+		for po_var: Variant in placed_objects:
+			if typeof(po_var) != TYPE_DICTIONARY:
+				continue
+			var po: Dictionary = po_var as Dictionary
+			if str(po.get("item_id", "")) == "garden_bed_lv1" and not po.has("inhabitant"):
+				po["inhabitant"] = {"pet_id": "pet_snail", "level": mig_lvl}
+				break
+
+	# Legacy migration: move global adopted dogs into unoccupied dog houses (leaving overflow safely in adopted_pets)
+	for dog_id: String in ["pet_dog_corgi", "pet_dog_shiba", "pet_dog_spotted"]:
+		if not adopted_pets.has(dog_id):
+			continue
+		for po_var2: Variant in placed_objects:
+			if typeof(po_var2) != TYPE_DICTIONARY:
+				continue
+			var po2: Dictionary = po_var2 as Dictionary
+			if ItemCatalog.is_dog_house(str(po2.get("item_id", ""))) and not po2.has("inhabitant"):
+				po2["inhabitant"] = {"pet_id": dog_id, "level": 1}
+				adopted_pets.erase(dog_id)
+				break
+
+	var raw_timer: Variant = d.get("active_timer", {})
+	if typeof(raw_timer) == TYPE_DICTIONARY:
+		var td: Dictionary = raw_timer as Dictionary
+		active_timer = {
+			"running": bool(td.get("running", false)),
+			"end_unix": float(td.get("end_unix", 0.0)),
+			"duration_sec": int(td.get("duration_sec", 0)),
+			"reward_coins": int(td.get("reward_coins", 1)),
+		}
+	else:
+		active_timer = {
+			"running": false,
+			"end_unix": 0.0,
+			"duration_sec": 0,
+			"reward_coins": 1,
+		}
+
+	_emit_all()
+
+
+func save_game() -> void:
+	var data: Dictionary = {
+		"coins": coins,
+		"streak_days": streak_days,
+		"last_study_date": last_study_date,
+		"total_study_minutes": total_study_minutes,
+		"inventory": inventory,
+		"placed_objects": placed_objects,
+		"adopted_pets": adopted_pets,
+		"pet_levels": pet_levels,
+		"highest_house_level": highest_house_level,
+		"is_night": is_night,
+		"next_uid": next_uid,
+		"active_timer": active_timer,
+	}
+	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify(data, "\t"))
+		file.close()
+
+
+func reset_save() -> void:
+	_init_default_state()
+	save_game()
+	_emit_all()
+
+
+func get_coins_display() -> String:
+	return "∞" if INFINITE_COINS_TEST_MODE else str(coins)
+
+
+func add_coins(amount: int) -> void:
+	if INFINITE_COINS_TEST_MODE:
+		coins = 999999
+		coins_changed.emit(coins)
+		return
+	coins = max(0, coins + amount)
+	save_game()
+	coins_changed.emit(coins)
+
+
+func spend_coins(amount: int) -> bool:
+	if INFINITE_COINS_TEST_MODE:
+		coins = 999999
+		coins_changed.emit(coins)
+		return true
+	if amount < 0 or coins < amount:
+		return false
+	coins -= amount
+	save_game()
+	coins_changed.emit(coins)
+	return true
+
+
+func add_inventory(item_id: String, qty: int) -> void:
+	if qty <= 0:
+		return
+	inventory[item_id] = get_inventory_count(item_id) + qty
+	save_game()
+	inventory_changed.emit()
+
+
+func consume_inventory(item_id: String) -> bool:
+	var count: int = get_inventory_count(item_id)
+	if count <= 0:
+		return false
+	if count == 1:
+		inventory.erase(item_id)
+	else:
+		inventory[item_id] = count - 1
+	save_game()
+	inventory_changed.emit()
+	return true
+
+
+func get_inventory_count(item_id: String) -> int:
+	return int(inventory.get(item_id, 0))
+
+
+func get_total_bag_count() -> int:
+	var total: int = 0
+	for k: Variant in inventory.keys():
+		total += int(inventory[k])
+	return total
+
+
+func allocate_uid() -> int:
+	var uid: int = next_uid
+	next_uid += 1
+	return uid
+
+
+func buy_item_bundle(item_id: String) -> bool:
+	if not ItemCatalog.has_item(item_id):
+		return false
+	var info: Dictionary = ItemCatalog.get_item(item_id)
+	var req_lv: int = int(info.get("requires_house_lv", 0))
+	if req_lv > 0 and get_max_house_level() < req_lv:
+		return false
+	if bool(info.get("requires_garage", false)) and not has_any_garage():
+		return false
+	var cost: int = int(info.get("cost", 1))
+	var bundle: int = int(info.get("bundle", 1))
+	if not INFINITE_COINS_TEST_MODE:
+		if coins < cost:
+			return false
+		coins -= cost
+	else:
+		coins = 999999
+	inventory[item_id] = get_inventory_count(item_id) + bundle
+	save_game()
+	coins_changed.emit(coins)
+	inventory_changed.emit()
+	return true
+
+
+func has_pet(pet_id: String) -> bool:
+	return adopted_pets.has(pet_id)
+
+
+func can_unlock_pet(pet_id: String) -> bool:
+	if not ItemCatalog.has_pet(pet_id):
+		return false
+	var info: Dictionary = ItemCatalog.get_pet(pet_id)
+	var req_lv: int = int(info.get("requires_house_lv", 0))
+	if req_lv > 0 and get_max_house_level() < req_lv:
+		return false
+	if bool(info.get("requires_dog_house", false)) and not has_any_dog_house():
+		return false
+	if bool(info.get("requires_garden_bed", false)) and not has_placed_item("garden_bed_lv1"):
+		return false
+	if bool(info.get("requires_pond", false)) and not has_placed_item("cozy_pond"):
+		return false
+	if bool(info.get("requires_flower", false)) and not has_placed_item("flower_patch"):
+		return false
+	if bool(info.get("requires_rabbit_cage", false)) and not has_placed_item("rabbit_cage"):
+		return false
+	return true
+
+
+func has_any_dog_house() -> bool:
+	for entry: Variant in placed_objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		if ItemCatalog.is_dog_house(str((entry as Dictionary).get("item_id", ""))):
+			return true
+	return false
+
+
+func count_habitats(host_item_id: String) -> Dictionary:
+	var total: int = 0
+	var occupied: int = 0
+	var empty_uid: int = -1
+	for entry: Variant in placed_objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var ed: Dictionary = entry as Dictionary
+		if ItemCatalog.matches_habitat_host(str(ed.get("item_id", "")), host_item_id):
+			total += 1
+			if ed.has("inhabitant") and typeof(ed["inhabitant"]) == TYPE_DICTIONARY:
+				occupied += 1
+			elif empty_uid < 0:
+				empty_uid = int(ed.get("uid", -1))
+	return {"total": total, "occupied": occupied, "empty_uid": empty_uid}
+
+
+func get_pet_level(pet_id: String) -> int:
+	if not ItemCatalog.has_pet(pet_id):
+		return 1
+	var max_l: int = ItemCatalog.get_pet_max_level(pet_id)
+	return clampi(int(pet_levels.get(pet_id, 1)), 1, max_l)
+
+
+func set_pet_level(pet_id: String, lvl: int) -> void:
+	if not ItemCatalog.has_pet(pet_id):
+		return
+	var max_l: int = ItemCatalog.get_pet_max_level(pet_id)
+	pet_levels[pet_id] = clampi(lvl, 1, max_l)
+	save_game()
+	pets_changed.emit()
+
+
+func adopt_pet(pet_id: String) -> bool:
+	if not can_unlock_pet(pet_id) or has_pet(pet_id):
+		return false
+	var info: Dictionary = ItemCatalog.get_pet(pet_id)
+	var cost: int = int(info.get("cost", 1))
+	if not spend_coins(cost):
+		return false
+	adopted_pets.append(pet_id)
+	save_game()
+	pets_changed.emit()
+	return true
+
+
+func get_max_house_level() -> int:
+	var best: int = highest_house_level
+	for entry: Variant in placed_objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		var item_id: String = str((entry as Dictionary).get("item_id", ""))
+		if item_id.begins_with("cottage_"):
+			var info: Dictionary = ItemCatalog.get_item(item_id)
+			best = max(best, int(info.get("level", 1)))
+	return best
+
+
+func note_house_level(lvl: int) -> void:
+	if lvl > highest_house_level:
+		highest_house_level = lvl
+		save_game()
+
+
+func has_placed_item(item_id: String) -> bool:
+	for entry: Variant in placed_objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		if str((entry as Dictionary).get("item_id", "")) == item_id:
+			return true
+	return false
+
+
+func has_any_garage() -> bool:
+	for entry: Variant in placed_objects:
+		if typeof(entry) != TYPE_DICTIONARY:
+			continue
+		if ItemCatalog.is_garage(str((entry as Dictionary).get("item_id", ""))):
+			return true
+	return false
+
+
+func set_night_mode(night: bool) -> void:
+	is_night = night
+	save_game()
+	night_mode_changed.emit(is_night)
+
+
+func record_study_session(minutes: int, reward_coins: int) -> void:
+	total_study_minutes += max(0, minutes)
+	var today: String = Time.get_date_string_from_system()
+	if last_study_date.is_empty():
+		streak_days = 1
+		last_study_date = today
+	elif last_study_date != today:
+		streak_days += 1
+		last_study_date = today
+	if not INFINITE_COINS_TEST_MODE:
+		coins += max(0, reward_coins)
+	else:
+		coins = 999999
+	active_timer = {
+		"running": false,
+		"end_unix": 0.0,
+		"duration_sec": 0,
+		"reward_coins": 1,
+	}
+	save_game()
+	coins_changed.emit(coins)
+	stats_changed.emit()
+
+
+func set_active_timer(running: bool, end_unix: float, duration_sec: int, reward_coins: int) -> void:
+	active_timer = {
+		"running": running,
+		"end_unix": end_unix,
+		"duration_sec": duration_sec,
+		"reward_coins": reward_coins,
+	}
+	save_game()
+
+
+func _emit_all() -> void:
+	coins_changed.emit(coins)
+	inventory_changed.emit()
+	stats_changed.emit()
+	pets_changed.emit()
+	night_mode_changed.emit(is_night)
