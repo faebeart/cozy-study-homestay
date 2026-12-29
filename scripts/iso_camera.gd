@@ -39,7 +39,7 @@ func _ready() -> void:
 	_camera.name = "MainCamera"
 	_camera.fov = 38.0
 	_camera.near = 0.8
-	_camera.far = 65.0
+	_camera.far = 55.0
 	_camera.current = true
 	add_child(_camera)
 	_apply_transform(true)
