@@ -165,6 +165,8 @@ func _setup_lights() -> void:
 	_sun_light.shadow_enabled = true
 	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	_sun_light.shadow_blur = 1.4
+	_sun_light.shadow_bias = 0.04
+	_sun_light.shadow_normal_bias = 1.6
 	_sun_light.directional_shadow_max_distance = 28.0
 	add_child(_sun_light)
 
@@ -288,7 +290,7 @@ func _setup_meadow() -> void:
 	outer_grass.name = "OuterMeadow"
 	outer_grass.mesh = outer_mesh
 	outer_grass.material_override = outer_mat
-	outer_grass.position.y = -0.045
+	outer_grass.position.y = -0.08
 	add_child(outer_grass)
 
 	var plot_mesh: PlaneMesh = PlaneMesh.new()
@@ -324,17 +326,28 @@ void fragment() {
 	plot.position.y = 0.0
 	add_child(plot)
 
-	var rim_mesh: BoxMesh = BoxMesh.new()
-	rim_mesh.size = Vector3(float(GRID_SIZE) + 0.38, 0.08, float(GRID_SIZE) + 0.38)
 	var rim_mat: StandardMaterial3D = StandardMaterial3D.new()
 	rim_mat.albedo_color = Color("#87B85B")
 	rim_mat.roughness = 0.95
-	var rim: MeshInstance3D = MeshInstance3D.new()
-	rim.name = "PlotRim"
-	rim.mesh = rim_mesh
-	rim.material_override = rim_mat
-	rim.position.y = -0.042
-	add_child(rim)
+	var rim_w: float = 0.22
+	var rim_h: float = 0.08
+	var rim_y: float = -0.055
+	var rim_defs: Array = [
+		["PlotRimN", Vector3(float(GRID_SIZE) + rim_w * 2.0, rim_h, rim_w), Vector3(0.0, rim_y, -(HALF_GRID + rim_w * 0.5))],
+		["PlotRimS", Vector3(float(GRID_SIZE) + rim_w * 2.0, rim_h, rim_w), Vector3(0.0, rim_y, HALF_GRID + rim_w * 0.5)],
+		["PlotRimW", Vector3(rim_w, rim_h, float(GRID_SIZE)), Vector3(-(HALF_GRID + rim_w * 0.5), rim_y, 0.0)],
+		["PlotRimE", Vector3(rim_w, rim_h, float(GRID_SIZE)), Vector3(HALF_GRID + rim_w * 0.5, rim_y, 0.0)],
+	]
+	for rd_var: Variant in rim_defs:
+		var rd: Array = rd_var as Array
+		var rim_mesh: BoxMesh = BoxMesh.new()
+		rim_mesh.size = rd[1] as Vector3
+		var rim: MeshInstance3D = MeshInstance3D.new()
+		rim.name = str(rd[0])
+		rim.mesh = rim_mesh
+		rim.material_override = rim_mat
+		rim.position = rd[2] as Vector3
+		add_child(rim)
 
 
 func _setup_decor_surroundings() -> void:
@@ -343,17 +356,17 @@ func _setup_decor_surroundings() -> void:
 	add_child(deco_root)
 
 	var spots: Array = [
-		["res://assets/models/tree_pine_cute.glb", Vector3(-10.5, 0.0, -9.8), 1.35, 0.4],
-		["res://assets/models/tree_apple_cute.glb", Vector3(-11.8, 0.0, -4.5), 1.25, 1.1],
-		["res://assets/models/tree_pine_cute.glb", Vector3(-10.8, 0.0, 2.5), 1.18, 2.0],
-		["res://assets/models/tree_apple_cute.glb", Vector3(-10.2, 0.0, 9.6), 1.30, 0.8],
-		["res://assets/models/tree_pine_cute.glb", Vector3(-4.0, 0.0, -10.8), 1.40, 1.7],
-		["res://assets/models/tree_apple_cute.glb", Vector3(2.8, 0.0, -11.0), 1.22, 2.4],
-		["res://assets/models/tree_pine_cute.glb", Vector3(9.8, 0.0, -10.6), 1.32, 0.2],
-		["res://assets/models/tree_apple_cute.glb", Vector3(11.4, 0.0, -3.5), 1.20, 1.5],
-		["res://assets/models/tree_pine_cute.glb", Vector3(10.8, 0.0, 5.2), 1.28, 2.9],
-		["res://assets/models/flower_patch.glb", Vector3(-9.6, 0.0, -1.2), 1.10, 0.6],
-		["res://assets/models/flower_patch.glb", Vector3(9.8, 0.0, 0.4), 1.10, 1.8],
+		["res://assets/models/tree_pine_cute.glb", Vector3(-10.5, -0.08, -9.8), 1.35, 0.4],
+		["res://assets/models/tree_apple_cute.glb", Vector3(-11.8, -0.08, -4.5), 1.25, 1.1],
+		["res://assets/models/tree_pine_cute.glb", Vector3(-10.8, -0.08, 2.5), 1.18, 2.0],
+		["res://assets/models/tree_apple_cute.glb", Vector3(-10.2, -0.08, 9.6), 1.30, 0.8],
+		["res://assets/models/tree_pine_cute.glb", Vector3(-4.0, -0.08, -10.8), 1.40, 1.7],
+		["res://assets/models/tree_apple_cute.glb", Vector3(2.8, -0.08, -11.0), 1.22, 2.4],
+		["res://assets/models/tree_pine_cute.glb", Vector3(9.8, -0.08, -10.6), 1.32, 0.2],
+		["res://assets/models/tree_apple_cute.glb", Vector3(11.4, -0.08, -3.5), 1.20, 1.5],
+		["res://assets/models/tree_pine_cute.glb", Vector3(10.8, -0.08, 5.2), 1.28, 2.9],
+		["res://assets/models/flower_patch.glb", Vector3(-9.6, -0.08, -1.2), 1.10, 0.6],
+		["res://assets/models/flower_patch.glb", Vector3(9.8, -0.08, 0.4), 1.10, 1.8],
 	]
 	for entry: Variant in spots:
 		var arr: Array = entry as Array
@@ -375,7 +388,7 @@ func _setup_grid_overlay() -> void:
 	mat.albedo_color = Color(1.0, 0.98, 0.92, 0.42)
 
 	im.surface_begin(Mesh.PRIMITIVE_LINES, mat)
-	var y: float = 0.02
+	var y: float = 0.025
 	for i: int in range(GRID_SIZE + 1):
 		var p: float = -HALF_GRID + float(i) * TILE_SIZE
 		im.surface_add_vertex(Vector3(p, y, -HALF_GRID))
@@ -407,7 +420,7 @@ func _setup_ghost_and_selection() -> void:
 	_ghost_pad = MeshInstance3D.new()
 	_ghost_pad.mesh = pad_mesh
 	_ghost_pad.material_override = _ghost_pad_mat
-	_ghost_pad.position.y = 0.032
+	_ghost_pad.position.y = 0.045
 	_ghost_root.add_child(_ghost_pad)
 
 	_ghost_model_holder = Node3D.new()
@@ -423,7 +436,7 @@ func _setup_ghost_and_selection() -> void:
 	_selection_pad.name = "SelectionPad"
 	_selection_pad.mesh = sel_mesh
 	_selection_pad.material_override = sel_mat
-	_selection_pad.position.y = 0.028
+	_selection_pad.position.y = 0.040
 	_selection_pad.visible = false
 	add_child(_selection_pad)
 

@@ -38,8 +38,8 @@ func _ready() -> void:
 	_camera = Camera3D.new()
 	_camera.name = "MainCamera"
 	_camera.fov = 38.0
-	_camera.near = 0.1
-	_camera.far = 120.0
+	_camera.near = 0.8
+	_camera.far = 65.0
 	_camera.current = true
 	add_child(_camera)
 	_apply_transform(true)
