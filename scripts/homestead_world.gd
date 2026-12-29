@@ -9,6 +9,12 @@ const GRID_SIZE: int = 16
 const HALF_GRID: float = float(GRID_SIZE) * 0.5
 const TILE_SIZE: float = 1.0
 const FIREFLY_COUNT: int = 24
+const DAY_SUN_ENERGY_WEB: float = 0.58
+const DAY_SUN_ENERGY_NATIVE: float = 0.78
+const DAY_AMBIENT_ENERGY_WEB: float = 0.42
+const DAY_AMBIENT_ENERGY_NATIVE: float = 0.48
+const DAY_FILL_ENERGY_WEB: float = 0.10
+const DAY_FILL_ENERGY_NATIVE: float = 0.16
 
 var iso_camera: Node3D = null
 
@@ -127,20 +133,18 @@ func _process(delta: float) -> void:
 
 func _setup_environment() -> void:
 	# Zero-rebake solid sky color & color ambient for silky-smooth Day/Night transitions on mobile!
+	var is_web: bool = OS.has_feature("web")
 	_env = Environment.new()
 	_env.background_mode = Environment.BG_COLOR
-	_env.background_color = Color("#76C5EE")
+	_env.background_color = Color("#7CC7EE")
 	_env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	_env.ambient_light_color = Color("#DCEAF8")
-	_env.ambient_light_energy = 0.46
+	_env.ambient_light_color = Color("#E2EEF9")
+	_env.ambient_light_energy = DAY_AMBIENT_ENERGY_WEB if is_web else DAY_AMBIENT_ENERGY_NATIVE
 	_env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
 	_env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	_env.tonemap_exposure = 1.00
-	_env.adjustment_enabled = true
-	_env.adjustment_brightness = 0.98
-	_env.adjustment_contrast = 1.05
-	_env.adjustment_saturation = 1.08
-	_env.glow_enabled = not OS.has_feature("web")
+	_env.tonemap_exposure = 0.92
+	_env.adjustment_enabled = false
+	_env.glow_enabled = not is_web
 	_env.glow_intensity = 0.42
 	_env.glow_bloom = 0.12
 
@@ -151,10 +155,12 @@ func _setup_environment() -> void:
 
 
 func _setup_lights() -> void:
+	var is_web: bool = OS.has_feature("web")
 	_sun_light = DirectionalLight3D.new()
 	_sun_light.name = "CozySun"
-	_sun_light.light_color = Color("#FFF2DA")
-	_sun_light.light_energy = 1.08
+	_sun_light.light_color = Color("#FFF4E0")
+	_sun_light.light_energy = DAY_SUN_ENERGY_WEB if is_web else DAY_SUN_ENERGY_NATIVE
+	_sun_light.light_specular = 0.18
 	_sun_light.rotation_degrees = Vector3(-52.0, -35.0, 0.0)
 	_sun_light.shadow_enabled = true
 	_sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
@@ -164,8 +170,9 @@ func _setup_lights() -> void:
 
 	_fill_light = DirectionalLight3D.new()
 	_fill_light.name = "SkyFill"
-	_fill_light.light_color = Color("#BEDCF7")
-	_fill_light.light_energy = 0.22
+	_fill_light.light_color = Color("#C4E0F8")
+	_fill_light.light_energy = DAY_FILL_ENERGY_WEB if is_web else DAY_FILL_ENERGY_NATIVE
+	_fill_light.light_specular = 0.0
 	_fill_light.rotation_degrees = Vector3(-35.0, 145.0, 0.0)
 	_fill_light.shadow_enabled = false
 	add_child(_fill_light)
@@ -241,22 +248,23 @@ func set_night_mode(night: bool, instant: bool = false) -> void:
 
 func _apply_night_factor(f: float) -> void:
 	_night_factor = f
+	var is_web: bool = OS.has_feature("web")
+	var day_sun: float = DAY_SUN_ENERGY_WEB if is_web else DAY_SUN_ENERGY_NATIVE
+	var day_amb: float = DAY_AMBIENT_ENERGY_WEB if is_web else DAY_AMBIENT_ENERGY_NATIVE
+	var day_fill: float = DAY_FILL_ENERGY_WEB if is_web else DAY_FILL_ENERGY_NATIVE
 	if _env != null:
-		_env.background_color = Color("#76C5EE").lerp(Color("#162344"), f)
-		_env.ambient_light_color = Color("#DCEAF8").lerp(Color("#41598F"), f)
-		_env.ambient_light_energy = lerpf(0.46, 0.38, f)
-		_env.tonemap_exposure = 1.00
-		_env.adjustment_brightness = lerpf(0.98, 1.00, f)
-		_env.adjustment_contrast = lerpf(1.05, 1.00, f)
-		_env.adjustment_saturation = lerpf(1.08, 1.00, f)
+		_env.background_color = Color("#7CC7EE").lerp(Color("#162344"), f)
+		_env.ambient_light_color = Color("#E2EEF9").lerp(Color("#41598F"), f)
+		_env.ambient_light_energy = lerpf(day_amb, 0.38, f)
+		_env.tonemap_exposure = lerpf(0.92, 1.00, f)
 		_env.glow_intensity = lerpf(0.42, 0.98, f)
 		_env.glow_bloom = lerpf(0.12, 0.25, f)
 	if _sun_light != null:
-		_sun_light.light_color = Color("#FFF2DA").lerp(Color("#9BB8F0"), f)
-		_sun_light.light_energy = lerpf(1.08, 0.40, f)
+		_sun_light.light_color = Color("#FFF4E0").lerp(Color("#9BB8F0"), f)
+		_sun_light.light_energy = lerpf(day_sun, 0.40, f)
 	if _fill_light != null:
-		_fill_light.light_color = Color("#BEDCF7").lerp(Color("#3C5280"), f)
-		_fill_light.light_energy = lerpf(0.22, 0.18, f)
+		_fill_light.light_color = Color("#C4E0F8").lerp(Color("#3C5280"), f)
+		_fill_light.light_energy = lerpf(day_fill, 0.18, f)
 	var emit_strength: float = lerpf(0.65, 3.8, f)
 	for gm: BaseMaterial3D in _glow_materials:
 		if is_instance_valid(gm):
@@ -273,7 +281,7 @@ func _setup_meadow() -> void:
 	var outer_mesh: PlaneMesh = PlaneMesh.new()
 	outer_mesh.size = Vector2(64.0, 64.0)
 	var outer_mat: StandardMaterial3D = StandardMaterial3D.new()
-	outer_mat.albedo_color = Color("#579E3A")
+	outer_mat.albedo_color = Color("#5CA43E")
 	outer_mat.roughness = 0.96
 	outer_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	var outer_grass: MeshInstance3D = MeshInstance3D.new()
@@ -290,9 +298,9 @@ func _setup_meadow() -> void:
 shader_type spatial;
 render_mode diffuse_burley, specular_disabled;
 
-uniform vec3 color_a : source_color = vec3(0.43, 0.72, 0.27);
-uniform vec3 color_b : source_color = vec3(0.39, 0.675, 0.245);
-uniform vec3 border_col : source_color = vec3(0.58, 0.79, 0.42);
+uniform vec3 color_a : source_color = vec3(0.45, 0.74, 0.29);
+uniform vec3 color_b : source_color = vec3(0.41, 0.695, 0.265);
+uniform vec3 border_col : source_color = vec3(0.60, 0.81, 0.44);
 
 void fragment() {
 	vec2 tile_uv = UV * 16.0;
