@@ -14,7 +14,15 @@ var _night_btn: Button = null
 var _bag_btn: Button = null
 var _focus_btn: Button = null
 var _focus_cancel_btn: Button = null
-var _focus_popup: PanelContainer = null
+var _timer_modal: Control = null
+var _celebration: Control = null
+var _running_timer_bar: PanelContainer = null
+var _running_timer_icon: TextureRect = null
+var _running_time_lbl: Label = null
+var _running_sub_lbl: Label = null
+var _running_progress: ProgressBar = null
+var _running_cancel_btn: Button = null
+var _timer_pulse_time: float = 0.0
 
 var _main_dock: HBoxContainer = null
 var _showcase_bar: PanelContainer = null
@@ -92,12 +100,42 @@ func _ready() -> void:
 	_start_screen.showcase_pressed.connect(_enter_showcase_map)
 	_start_screen.reset_confirmed.connect(_on_reset_garden)
 
+	_timer_modal = Control.new()
+	_timer_modal.name = "StudyTimerModal"
+	_timer_modal.set_script(load("res://scripts/study_timer_modal.gd"))
+	_ui_layer.add_child(_timer_modal)
+	_timer_modal.start_requested.connect(_on_timer_modal_start_requested)
+
+	_celebration = Control.new()
+	_celebration.name = "StudyCelebration"
+	_celebration.set_script(load("res://scripts/study_celebration.gd"))
+	_ui_layer.add_child(_celebration)
+	_celebration.collected.connect(_on_celebration_collected)
+
 	SaveManager.coins_changed.connect(_on_coins_changed)
 	SaveManager.inventory_changed.connect(_on_inventory_changed)
 	SaveManager.stats_changed.connect(_refresh_hud_stats)
 
 	_refresh_hud_stats()
 	_show_start_screen()
+
+	# Restore timer AFTER all signals & UI exist so expired sessions celebrate immediately!
+	_timer.restore_from_save()
+	if _timer.is_running():
+		_sync_running_timer_ui(_timer.get_remaining_sec(), _timer.get_total_sec())
+	elif bool(SaveManager.pending_celebration.get("pending", false)):
+		_enter_homestead()
+		_celebration.show_celebration(
+			int(SaveManager.pending_celebration.get("reward_coins", 0)),
+			int(SaveManager.pending_celebration.get("minutes", 0))
+		)
+
+
+func _process(delta: float) -> void:
+	if _running_timer_bar != null and _running_timer_bar.visible and _running_timer_icon != null:
+		_timer_pulse_time += delta
+		var sc: float = 1.0 + sin(_timer_pulse_time * 3.8) * 0.08
+		_running_timer_icon.scale = Vector2(sc, sc)
 
 
 func _build_hud() -> void:
@@ -172,44 +210,54 @@ func _build_hud() -> void:
 	mid_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer_v.add_child(mid_sp)
 
-	# --- FOCUS TIMER PICKER POPUP ---
-	_focus_popup = PanelContainer.new()
-	_focus_popup.visible = false
-	_focus_popup.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	CozyUITheme.style_card(_focus_popup, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 20, 14)
-	outer_v.add_child(_focus_popup)
+	# --- PROMINENT RUNNING STUDY TIMER CARD ---
+	_running_timer_bar = PanelContainer.new()
+	_running_timer_bar.visible = false
+	_running_timer_bar.custom_minimum_size = Vector2(0, 86)
+	CozyUITheme.style_card(_running_timer_bar, Color("#FFF7E6"), CozyUITheme.COL_GOLD_DARK, 20, 12)
+	outer_v.add_child(_running_timer_bar)
 
-	var fv: VBoxContainer = VBoxContainer.new()
-	fv.add_theme_constant_override("separation", 8)
-	_focus_popup.add_child(fv)
-	fv.add_child(CozyUITheme.make_label("Choose Focus Session", 15, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER))
+	var rt_v: VBoxContainer = VBoxContainer.new()
+	rt_v.add_theme_constant_override("separation", 8)
+	_running_timer_bar.add_child(rt_v)
 
-	var b25: Button = Button.new()
-	b25.text = "25 Minutes  (+1 Coin)"
-	CozyUITheme.style_button(b25, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 14, 16, 8)
-	CozyUITheme.set_button_icon(b25, "timer", 18)
-	b25.pressed.connect(func() -> void: _start_timer(25 * 60, 1))
-	fv.add_child(b25)
+	var rt_top: HBoxContainer = HBoxContainer.new()
+	rt_top.alignment = BoxContainer.ALIGNMENT_CENTER
+	rt_top.add_theme_constant_override("separation", 10)
+	rt_v.add_child(rt_top)
 
-	var b50: Button = Button.new()
-	b50.text = "50 Minutes  (+2 Coins)"
-	CozyUITheme.style_button(b50, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 14, 16, 8)
-	CozyUITheme.set_button_icon(b50, "streak", 18)
-	b50.pressed.connect(func() -> void: _start_timer(50 * 60, 2))
-	fv.add_child(b50)
+	_running_timer_icon = CozyUITheme.make_icon_rect("timer", 30)
+	_running_timer_icon.pivot_offset = Vector2(15, 15)
+	rt_top.add_child(_running_timer_icon)
 
-	var bdemo: Button = Button.new()
-	bdemo.text = "5s Quick Demo  (+1 Coin)"
-	CozyUITheme.style_button(bdemo, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 16, 6)
-	CozyUITheme.set_button_icon(bdemo, "star", 18)
-	bdemo.pressed.connect(func() -> void: _start_timer(5, 1))
-	fv.add_child(bdemo)
+	var rt_text_v: VBoxContainer = VBoxContainer.new()
+	rt_text_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rt_text_v.add_theme_constant_override("separation", 1)
+	rt_top.add_child(rt_text_v)
 
-	var bclose: Button = Button.new()
-	bclose.text = "Close"
-	CozyUITheme.style_button(bclose, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 13, 12, 5)
-	bclose.pressed.connect(func() -> void: _focus_popup.visible = false)
-	fv.add_child(bclose)
+	_running_time_lbl = CozyUITheme.make_label("20:00", 28, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_LEFT)
+	rt_text_v.add_child(_running_time_lbl)
+
+	_running_sub_lbl = CozyUITheme.make_label("Studying · +1 Coin", 13, CozyUITheme.COL_GOLD_DARK, HORIZONTAL_ALIGNMENT_LEFT)
+	rt_text_v.add_child(_running_sub_lbl)
+
+	_running_cancel_btn = Button.new()
+	_running_cancel_btn.text = "Stop"
+	_running_cancel_btn.custom_minimum_size = Vector2(74, 42)
+	CozyUITheme.style_button(_running_cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 14, 14, 10, 6)
+	CozyUITheme.set_button_icon(_running_cancel_btn, "close_white", 14)
+	_running_cancel_btn.pressed.connect(func() -> void: _timer.cancel_session())
+	rt_top.add_child(_running_cancel_btn)
+
+	_running_progress = ProgressBar.new()
+	_running_progress.custom_minimum_size = Vector2(0, 12)
+	_running_progress.min_value = 0.0
+	_running_progress.max_value = 100.0
+	_running_progress.value = 0.0
+	_running_progress.show_percentage = false
+	_running_progress.add_theme_stylebox_override("background", CozyUITheme.make_box(CozyUITheme.COL_CREAM_DARK, Color("#D8C1A0"), 6, 1, 0, 0, false))
+	_running_progress.add_theme_stylebox_override("fill", CozyUITheme.make_box(CozyUITheme.COL_SAGE, Color("#407339"), 6, 0, 0, 0, false))
+	rt_v.add_child(_running_progress)
 
 	# --- CONTEXTUAL SELECTION BAR ---
 	_select_bar = PanelContainer.new()
@@ -410,18 +458,19 @@ func _build_hud() -> void:
 	CozyUITheme.style_button(shop_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 15, 12, 8)
 	CozyUITheme.set_button_icon(shop_btn, "shop", 20)
 	shop_btn.pressed.connect(func() -> void:
-		_focus_popup.visible = false
+		if _timer_modal != null:
+			_timer_modal.visible = false
 		_world.clear_selection()
 		_shop_panel.open_shop("all")
 	)
 	_main_dock.add_child(shop_btn)
 
 	_focus_btn = Button.new()
-	_focus_btn.text = "25:00"
+	_focus_btn.text = "Study Timer"
 	_focus_btn.custom_minimum_size = Vector2(0, 52)
 	_focus_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_focus_btn.size_flags_stretch_ratio = 1.25
-	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 16, 12, 8)
+	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 15, 10, 8)
 	CozyUITheme.set_button_icon(_focus_btn, "timer", 20)
 	_focus_btn.pressed.connect(_on_focus_button_pressed)
 	_main_dock.add_child(_focus_btn)
@@ -442,7 +491,8 @@ func _build_hud() -> void:
 	CozyUITheme.style_button(_bag_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 12, 8)
 	CozyUITheme.set_button_icon(_bag_btn, "bag", 20)
 	_bag_btn.pressed.connect(func() -> void:
-		_focus_popup.visible = false
+		if _timer_modal != null:
+			_timer_modal.visible = false
 		_world.clear_selection()
 		_shop_panel.open_shop("bag")
 	)
@@ -461,10 +511,12 @@ func _show_start_screen() -> void:
 		_main_dock.visible = true
 	_world.cancel_placement()
 	_world.clear_selection()
-	_focus_popup.visible = false
+	if _timer_modal != null:
+		_timer_modal.visible = false
 	_shop_panel.visible = false
 	_hud_root.visible = false
 	_start_screen.refresh_stats()
+	_start_screen.refresh_timer_status(_timer.is_running(), _timer.get_remaining_sec())
 	_start_screen.visible = true
 	_world.iso_camera.set_start_screen_mode(true)
 
@@ -472,7 +524,8 @@ func _show_start_screen() -> void:
 func _enter_showcase_map() -> void:
 	_start_screen.visible = false
 	_hud_root.visible = true
-	_focus_popup.visible = false
+	if _timer_modal != null:
+		_timer_modal.visible = false
 	_shop_panel.visible = false
 	_main_dock.visible = false
 	_select_bar.visible = false
@@ -502,9 +555,17 @@ func _enter_homestead() -> void:
 
 
 func _start_focus_from_menu() -> void:
-	_enter_homestead()
-	if not _timer.is_running():
-		_start_timer(25 * 60, 1)
+	if _timer.is_running():
+		_enter_homestead()
+		return
+	if _timer_modal != null:
+		_timer_modal.open_picker(20)
+
+
+func _on_timer_modal_start_requested(duration_sec: int, reward_coins: int) -> void:
+	if _start_screen != null and _start_screen.visible:
+		_enter_homestead()
+	_start_timer(duration_sec, reward_coins)
 
 
 func _on_reset_garden() -> void:
@@ -630,39 +691,100 @@ func _on_focus_button_pressed() -> void:
 		_show_toast("Stay focused! Timer is running.")
 		return
 	_world.clear_selection()
-	_focus_popup.visible = not _focus_popup.visible
+	if _timer_modal != null:
+		_timer_modal.open_picker(20)
 
 
 func _start_timer(duration_sec: int, reward_coins: int) -> void:
-	_focus_popup.visible = false
+	if _timer_modal != null:
+		_timer_modal.visible = false
 	_timer.start_session(duration_sec, reward_coins)
-	_show_toast("Focus started! +%d coin when done" % reward_coins)
+	if reward_coins > 0:
+		_show_toast("Focus started! +%d %s when done" % [reward_coins, "coin" if reward_coins == 1 else "coins"])
+	else:
+		_show_toast("Focus started! (20+ min earns coins)")
+
+
+func _sync_running_timer_ui(remaining_sec: int, total_sec: int) -> void:
+	var formatted: String = FocusTimerScript_format(remaining_sec)
+	var reward: int = _timer.get_reward_coins()
+	if _running_timer_bar != null:
+		_running_timer_bar.visible = true
+	if _running_time_lbl != null:
+		_running_time_lbl.text = formatted
+	if _running_sub_lbl != null:
+		if reward > 0:
+			_running_sub_lbl.text = "Studying · +%d %s" % [reward, "Coin" if reward == 1 else "Coins"]
+			_running_sub_lbl.add_theme_color_override("font_color", CozyUITheme.COL_GOLD_DARK)
+		else:
+			_running_sub_lbl.text = "Studying · 0 Coins (<20m)"
+			_running_sub_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+	if _running_progress != null:
+		var pct: float = 0.0
+		if total_sec > 0:
+			pct = clampf((float(total_sec - remaining_sec) / float(total_sec)) * 100.0, 0.0, 100.0)
+		_running_progress.value = pct
+	if _focus_btn != null:
+		_focus_btn.visible = false
+	if _focus_cancel_btn != null:
+		_focus_cancel_btn.visible = false
+	if _start_screen != null:
+		_start_screen.refresh_timer_status(true, remaining_sec)
+
+
+func _clear_running_timer_ui() -> void:
+	if _running_timer_bar != null:
+		_running_timer_bar.visible = false
+	if _focus_btn != null:
+		_focus_btn.visible = true
+		_focus_btn.text = "Study Timer"
+	if _focus_cancel_btn != null:
+		_focus_cancel_btn.visible = false
+	if _start_screen != null:
+		_start_screen.refresh_timer_status(false, 0)
 
 
 func _on_timer_started(duration_sec: int, _reward: int) -> void:
-	_focus_btn.text = FocusTimerScript_format(duration_sec)
-	_focus_cancel_btn.visible = true
+	_sync_running_timer_ui(duration_sec, duration_sec)
 
 
-func _on_timer_tick(remaining_sec: int, _total_sec: int) -> void:
-	_focus_btn.text = FocusTimerScript_format(remaining_sec)
-	_focus_cancel_btn.visible = true
+func _on_timer_tick(remaining_sec: int, total_sec: int) -> void:
+	_sync_running_timer_ui(remaining_sec, total_sec)
 
 
-func _on_timer_completed(reward_coins: int, _mins: int) -> void:
-	_focus_btn.text = "25:00"
-	_focus_cancel_btn.visible = false
-	_show_toast("Study complete! +%d coin earned!" % reward_coins)
+func _on_timer_completed(reward_coins: int, mins: int) -> void:
+	_clear_running_timer_ui()
+	if _start_screen != null and _start_screen.visible:
+		_enter_homestead()
+	if _world != null:
+		var pets_root: Node3D = _world.get("_pets_root") as Node3D
+		if pets_root != null:
+			for p: Node in pets_root.get_children():
+				if p.has_method("trigger_happy_hop"):
+					p.call("trigger_happy_hop")
+	if _celebration != null:
+		_celebration.show_celebration(reward_coins, mins)
+
+
+func _on_celebration_collected() -> void:
+	SaveManager.clear_pending_celebration()
+	_refresh_hud_stats()
+	if _start_screen != null:
+		_start_screen.refresh_stats()
 
 
 func _on_timer_cancelled() -> void:
-	_focus_btn.text = "25:00"
-	_focus_cancel_btn.visible = false
+	_clear_running_timer_ui()
 	_show_toast("Focus session stopped")
 
 
 func FocusTimerScript_format(sec: int) -> String:
 	var s: int = max(0, sec)
+	if s >= 3600:
+		var hrs: int = floori(float(s) / 3600.0)
+		var rem_m: int = floori(float(s % 3600) / 60.0)
+		var rem_s: int = s % 60
+		return "%d:%02d:%02d" % [hrs, rem_m, rem_s]
 	var m: int = floori(float(s) / 60.0)
 	var r: int = s % 60
 	return "%02d:%02d" % [m, r]
@@ -678,7 +800,8 @@ func _on_shop_item_bought(item_id: String, bundle_qty: int) -> void:
 
 
 func _on_shop_place_requested(item_id: String) -> void:
-	_focus_popup.visible = false
+	if _timer_modal != null:
+		_timer_modal.visible = false
 	_active_placing_item = item_id
 	_world.start_placing_new(item_id)
 	_enter_placement_ui(false)
@@ -739,7 +862,8 @@ func _on_place_confirm_pressed() -> void:
 # Selection handlers
 # ============================================================
 func _on_object_selected(_uid: int, item_id: String) -> void:
-	_focus_popup.visible = false
+	if _timer_modal != null:
+		_timer_modal.visible = false
 	_selected_pet_id = ""
 	_selected_item_id = item_id
 	_refresh_selection_ui()

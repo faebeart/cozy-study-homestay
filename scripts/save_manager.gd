@@ -27,6 +27,11 @@ var active_timer: Dictionary = {
 	"duration_sec": 0,
 	"reward_coins": 1,
 }
+var pending_celebration: Dictionary = {
+	"pending": false,
+	"reward_coins": 0,
+	"minutes": 0,
+}
 
 
 func _ready() -> void:
@@ -58,6 +63,11 @@ func _init_default_state() -> void:
 		"end_unix": 0.0,
 		"duration_sec": 0,
 		"reward_coins": 1,
+	}
+	pending_celebration = {
+		"pending": false,
+		"reward_coins": 0,
+		"minutes": 0,
 	}
 
 
@@ -201,6 +211,21 @@ func load_game(custom_path: String = "") -> void:
 			"reward_coins": 1,
 		}
 
+	var raw_cel: Variant = d.get("pending_celebration", {})
+	if typeof(raw_cel) == TYPE_DICTIONARY:
+		var cd: Dictionary = raw_cel as Dictionary
+		pending_celebration = {
+			"pending": bool(cd.get("pending", false)),
+			"reward_coins": max(0, int(cd.get("reward_coins", 0))),
+			"minutes": max(0, int(cd.get("minutes", 0))),
+		}
+	else:
+		pending_celebration = {
+			"pending": false,
+			"reward_coins": 0,
+			"minutes": 0,
+		}
+
 	_emit_all()
 
 
@@ -218,6 +243,7 @@ func save_game() -> void:
 		"is_night": is_night,
 		"next_uid": next_uid,
 		"active_timer": active_timer,
+		"pending_celebration": pending_celebration,
 	}
 	var file: FileAccess = FileAccess.open(save_path, FileAccess.WRITE)
 	if file != null:
@@ -460,9 +486,23 @@ func record_study_session(minutes: int, reward_coins: int) -> void:
 		"duration_sec": 0,
 		"reward_coins": 1,
 	}
+	pending_celebration = {
+		"pending": true,
+		"reward_coins": max(0, reward_coins),
+		"minutes": max(1, minutes),
+	}
 	save_game()
 	coins_changed.emit(coins)
 	stats_changed.emit()
+
+
+func clear_pending_celebration() -> void:
+	pending_celebration = {
+		"pending": false,
+		"reward_coins": 0,
+		"minutes": 0,
+	}
+	save_game()
 
 
 func set_active_timer(running: bool, end_unix: float, duration_sec: int, reward_coins: int) -> void:

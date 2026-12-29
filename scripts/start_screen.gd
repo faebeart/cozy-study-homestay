@@ -8,6 +8,7 @@ signal reset_confirmed()
 var _coins_lbl: Label = null
 var _streak_lbl: Label = null
 var _mins_lbl: Label = null
+var _focus_btn: Button = null
 var _reset_btn: Button = null
 var _reset_armed: bool = false
 var _reset_timer: Timer = null
@@ -53,7 +54,7 @@ func _build_ui() -> void:
 	var title_lbl: Label = CozyUITheme.make_label("Cozy Study Homestead", 22, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	title_row.add_child(title_lbl)
 
-	var sub_lbl: Label = CozyUITheme.make_label("Focus 25 mins · Earn Coins · Grow Your Garden", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var sub_lbl: Label = CozyUITheme.make_label("Study 20+ mins · Earn Coins · Grow Your Garden", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	title_vbox.add_child(sub_lbl)
 
 	# Middle spacer lets the orbiting 3D Homestead shine!
@@ -101,17 +102,17 @@ func _build_ui() -> void:
 	)
 	av.add_child(enter_btn)
 
-	# Secondary Start Focus button
-	var focus_btn: Button = Button.new()
-	focus_btn.text = "Start 25:00 Focus (+1 Coin)"
-	focus_btn.custom_minimum_size = Vector2(0, 46)
-	CozyUITheme.style_button(focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 14, 16, 10)
-	CozyUITheme.set_button_icon(focus_btn, "timer", 18)
-	focus_btn.pressed.connect(func() -> void:
+	# Secondary Study Timer button
+	_focus_btn = Button.new()
+	_focus_btn.text = "Study Timer"
+	_focus_btn.custom_minimum_size = Vector2(0, 46)
+	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 14, 16, 10)
+	CozyUITheme.set_button_icon(_focus_btn, "timer", 18)
+	_focus_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		start_focus_pressed.emit()
 	)
-	av.add_child(focus_btn)
+	av.add_child(_focus_btn)
 
 	# Showcase Map button
 	var showcase_btn: Button = Button.new()
@@ -169,6 +170,21 @@ func _on_stats_updated(_coins: int) -> void:
 
 func _on_stats_updated_noarg() -> void:
 	refresh_stats()
+
+
+func refresh_timer_status(running: bool, remaining_sec: int) -> void:
+	if _focus_btn == null:
+		return
+	if running:
+		var s: int = max(0, remaining_sec)
+		var time_str: String = ""
+		if s >= 3600:
+			time_str = "%d:%02d:%02d" % [floori(float(s) / 3600.0), floori(float(s % 3600) / 60.0), s % 60]
+		else:
+			time_str = "%02d:%02d" % [floori(float(s) / 60.0), s % 60]
+		_focus_btn.text = "Study Timer · %s" % time_str
+	else:
+		_focus_btn.text = "Study Timer"
 
 
 func refresh_stats() -> void:

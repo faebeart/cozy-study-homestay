@@ -8,12 +8,18 @@ signal session_cancelled()
 var _running: bool = false
 var _end_unix: float = 0.0
 var _duration_sec: int = 0
-var _reward_coins: int = 1
+var _reward_coins: int = 0
 var _last_emitted_sec: int = -1
 
 
-func _ready() -> void:
-	restore_from_save()
+static func calculate_reward_coins(minutes: int) -> int:
+	return int(floor(float(max(0, minutes)) / 20.0))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		if _running:
+			_check_progress()
 
 
 func restore_from_save() -> void:
@@ -22,7 +28,7 @@ func restore_from_save() -> void:
 		_running = true
 		_end_unix = float(td.get("end_unix", 0.0))
 		_duration_sec = int(td.get("duration_sec", 0))
-		_reward_coins = int(td.get("reward_coins", 1))
+		_reward_coins = max(0, int(td.get("reward_coins", 0)))
 		_last_emitted_sec = -1
 		_check_progress()
 
@@ -37,7 +43,7 @@ func start_session(duration_sec: int, reward_coins: int) -> void:
 		return
 	_running = true
 	_duration_sec = duration_sec
-	_reward_coins = max(1, reward_coins)
+	_reward_coins = max(0, reward_coins)
 	_end_unix = Time.get_unix_time_from_system() + float(duration_sec)
 	_last_emitted_sec = duration_sec
 	SaveManager.set_active_timer(true, _end_unix, _duration_sec, _reward_coins)
@@ -51,13 +57,22 @@ func cancel_session() -> void:
 	_running = false
 	_end_unix = 0.0
 	_duration_sec = 0
+	_reward_coins = 0
 	_last_emitted_sec = -1
-	SaveManager.set_active_timer(false, 0.0, 0, 1)
+	SaveManager.set_active_timer(false, 0.0, 0, 0)
 	session_cancelled.emit()
 
 
 func is_running() -> bool:
 	return _running
+
+
+func get_total_sec() -> int:
+	return _duration_sec
+
+
+func get_reward_coins() -> int:
+	return _reward_coins
 
 
 func get_remaining_sec() -> int:
@@ -82,6 +97,7 @@ func _check_progress() -> void:
 		_running = false
 		_end_unix = 0.0
 		_duration_sec = 0
+		_reward_coins = 0
 		_last_emitted_sec = -1
 		SaveManager.record_study_session(mins, reward)
 		session_completed.emit(reward, mins)
@@ -93,6 +109,11 @@ func _check_progress() -> void:
 
 static func format_time(sec: int) -> String:
 	var s: int = max(0, sec)
+	if s >= 3600:
+		var hrs: int = floori(float(s) / 3600.0)
+		var rem_m: int = floori(float(s % 3600) / 60.0)
+		var rem_s: int = s % 60
+		return "%d:%02d:%02d" % [hrs, rem_m, rem_s]
 	var mins: int = floori(float(s) / 60.0)
-	var rem_s: int = s % 60
-	return "%02d:%02d" % [mins, rem_s]
+	var rem_s2: int = s % 60
+	return "%02d:%02d" % [mins, rem_s2]
