@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1798492247|5305705';
+const CACHE_VERSION = '1798560199|5027883';
 /** @type {string} */
 const CACHE_PREFIX = 'Cozy Study Homes-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
