@@ -5,6 +5,7 @@ signal inventory_changed()
 signal stats_changed()
 signal pets_changed()
 signal night_mode_changed(is_night: bool)
+signal audio_settings_changed()
 
 const DEFAULT_SAVE_PATH: String = "user://homestead_save.json"
 
@@ -20,6 +21,8 @@ var adopted_pets: Array[String] = []
 var pet_levels: Dictionary = {} # pet_id -> int
 var highest_house_level: int = 1
 var is_night: bool = false
+var sound_enabled: bool = true
+var ambience_mode: String = "nature" # "nature", "rain", "fireplace", "off"
 var next_uid: int = 2
 var active_timer: Dictionary = {
 	"running": false,
@@ -49,6 +52,8 @@ func _init_default_state() -> void:
 	pet_levels = {}
 	highest_house_level = 1
 	is_night = false
+	sound_enabled = true
+	ambience_mode = "nature"
 	placed_objects = [
 		{
 			"uid": 1,
@@ -107,6 +112,12 @@ func load_game(custom_path: String = "") -> void:
 	total_study_minutes = int(d.get("total_study_minutes", 0))
 	highest_house_level = max(1, int(d.get("highest_house_level", 1)))
 	is_night = bool(d.get("is_night", false))
+	sound_enabled = bool(d.get("sound_enabled", true))
+	var raw_amb: String = str(d.get("ambience_mode", "nature"))
+	if raw_amb in ["nature", "rain", "fireplace", "off"]:
+		ambience_mode = raw_amb
+	else:
+		ambience_mode = "nature"
 	next_uid = int(d.get("next_uid", 2))
 
 	inventory = {}
@@ -248,6 +259,8 @@ func save_game() -> void:
 		"pet_levels": pet_levels,
 		"highest_house_level": highest_house_level,
 		"is_night": is_night,
+		"sound_enabled": sound_enabled,
+		"ambience_mode": ambience_mode,
 		"next_uid": next_uid,
 		"active_timer": active_timer,
 		"pending_celebration": pending_celebration,
@@ -532,9 +545,27 @@ func set_active_timer(running: bool, end_unix: float, duration_sec: int, reward_
 	save_game()
 
 
+func set_sound_enabled(enabled: bool) -> void:
+	if sound_enabled == enabled:
+		return
+	sound_enabled = enabled
+	save_game()
+	audio_settings_changed.emit()
+
+
+func set_ambience_mode(mode: String) -> void:
+	var clean: String = mode if mode in ["nature", "rain", "fireplace", "off"] else "nature"
+	if ambience_mode == clean:
+		return
+	ambience_mode = clean
+	save_game()
+	audio_settings_changed.emit()
+
+
 func _emit_all() -> void:
 	coins_changed.emit(coins)
 	inventory_changed.emit()
 	stats_changed.emit()
 	pets_changed.emit()
 	night_mode_changed.emit(is_night)
+	audio_settings_changed.emit()

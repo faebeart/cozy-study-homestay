@@ -22,6 +22,12 @@ boot_splash/show_image=false
 
 ItemCatalog="*res://scripts/item_catalog.gd"
 SaveManager="*res://scripts/save_manager.gd"
+SoundManager="*res://scripts/sound_manager.gd"
+
+[audio]
+
+driver/output_latency.web=120
+general/default_playback_type.web=1
 
 [display]
 

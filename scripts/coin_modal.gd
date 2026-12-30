@@ -145,6 +145,8 @@ func open_modal() -> void:
 
 
 func close_modal() -> void:
+	if visible:
+		SoundManager.play_ui_close()
 	visible = false
 	closed.emit()
 
@@ -186,6 +188,9 @@ func _on_redeem_pressed() -> void:
 	_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_SAGE if ok else CozyUITheme.COL_DANGER)
 	_status_lbl.visible = true
 	if ok:
+		SoundManager.play_upgrade()
 		_code_input.text = ""
 		_refresh_view()
 		coupon_redeemed.emit(msg)
+	else:
+		SoundManager.play_error()

@@ -90,8 +90,10 @@ func _build_ui() -> void:
 			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c_pill.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			SoundManager.play_ui_tap()
 			coins_pressed.emit()
 		elif ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			SoundManager.play_ui_tap()
 			coins_pressed.emit()
 	)
 	stats_row.add_child(c_pill)
@@ -112,6 +114,7 @@ func _build_ui() -> void:
 	CozyUITheme.set_button_icon(enter_btn, "play", 18)
 	enter_btn.pressed.connect(func() -> void:
 		_disarm_reset()
+		SoundManager.play_ui_tap()
 		enter_pressed.emit()
 	)
 	av.add_child(enter_btn)
@@ -124,6 +127,7 @@ func _build_ui() -> void:
 	CozyUITheme.set_button_icon(_focus_btn, "timer", 18)
 	_focus_btn.pressed.connect(func() -> void:
 		_disarm_reset()
+		SoundManager.play_ui_tap()
 		start_focus_pressed.emit()
 	)
 	av.add_child(_focus_btn)
@@ -136,6 +140,7 @@ func _build_ui() -> void:
 	CozyUITheme.set_button_icon(showcase_btn, "showcase", 18)
 	showcase_btn.pressed.connect(func() -> void:
 		_disarm_reset()
+		SoundManager.play_ui_tap()
 		showcase_pressed.emit()
 	)
 	av.add_child(showcase_btn)
@@ -161,11 +166,13 @@ func _build_ui() -> void:
 func _on_reset_pressed() -> void:
 	if not _reset_armed:
 		_reset_armed = true
+		SoundManager.play_error()
 		_reset_btn.text = "Tap again to confirm reset"
 		CozyUITheme.style_button(_reset_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.1), Color.WHITE, Color.TRANSPARENT, 12, 12, 14, 5)
 		_reset_timer.start()
 	else:
 		_disarm_reset()
+		SoundManager.play_ui_close()
 		reset_confirmed.emit()
 
 

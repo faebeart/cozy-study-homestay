@@ -306,6 +306,44 @@ window.getCozySafeAreaInsets = function () {
 	return t + ',' + r + ',' + b + ',' + l + ',' + h;
 };
 
+// iOS Safari WebAudio + hardware mute-switch unlock on first user gesture
+(function () {
+	var unlocked = false;
+	function unlockCozyAudio() {
+		if (unlocked) {
+			return;
+		}
+		unlocked = true;
+		try {
+			if (navigator.audioSession && 'type' in navigator.audioSession) {
+				navigator.audioSession.type = 'playback';
+			}
+		} catch (_e) {}
+		try {
+			var AC = window.AudioContext || window.webkitAudioContext;
+			if (AC) {
+				var ctx = new AC();
+				var buf = ctx.createBuffer(1, 1, 22050);
+				var src = ctx.createBufferSource();
+				src.buffer = buf;
+				src.connect(ctx.destination);
+				src.start(0);
+				if (ctx.resume) {
+					ctx.resume().catch(function () {});
+				}
+				window.setTimeout(function () {
+					if (ctx.close) {
+						ctx.close().catch(function () {});
+					}
+				}, 150);
+			}
+		} catch (_e) {}
+	}
+	window.addEventListener('pointerdown', unlockCozyAudio, { once: true, passive: true });
+	window.addEventListener('touchend', unlockCozyAudio, { once: true, passive: true });
+	window.addEventListener('keydown', unlockCozyAudio, { once: true, passive: true });
+}());
+
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);

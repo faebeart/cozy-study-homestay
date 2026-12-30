@@ -11,6 +11,7 @@ var _hud_margin: MarginContainer = null
 
 var _coins_lbl: Label = null
 var _streak_lbl: Label = null
+var _sound_btn: Button = null
 var _night_btn: Button = null
 var _bag_btn: Button = null
 var _focus_btn: Button = null
@@ -125,6 +126,7 @@ func _ready() -> void:
 	SaveManager.coins_changed.connect(_on_coins_changed)
 	SaveManager.inventory_changed.connect(_on_inventory_changed)
 	SaveManager.stats_changed.connect(_refresh_hud_stats)
+	SaveManager.audio_settings_changed.connect(_refresh_sound_button)
 
 	_refresh_hud_stats()
 	_show_start_screen()
@@ -209,6 +211,14 @@ func _build_hud() -> void:
 	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(top_sp)
+
+	_sound_btn = Button.new()
+	_sound_btn.text = ""
+	_sound_btn.custom_minimum_size = Vector2(44, 42)
+	CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
+	CozyUITheme.set_button_icon(_sound_btn, "sound_on", 22)
+	_sound_btn.pressed.connect(_on_sound_toggle_pressed)
+	top_bar.add_child(_sound_btn)
 
 	_night_btn = Button.new()
 	_night_btn.text = ""
@@ -405,6 +415,7 @@ func _build_hud() -> void:
 	CozyUITheme.style_button(sc_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 8, 7)
 	CozyUITheme.set_button_icon(sc_btn, "close", 15)
 	sc_btn.pressed.connect(func() -> void:
+		SoundManager.play_ui_close()
 		_selected_pet_id = ""
 		_world.clear_selection()
 	)
@@ -442,7 +453,10 @@ func _build_hud() -> void:
 	_place_rotate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyUITheme.style_button(_place_rotate_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 16, 15, 12, 8)
 	CozyUITheme.set_button_icon(_place_rotate_btn, "rotate", 18)
-	_place_rotate_btn.pressed.connect(func() -> void: _world.rotate_ghost())
+	_place_rotate_btn.pressed.connect(func() -> void:
+		SoundManager.play_rotate()
+		_world.rotate_ghost()
+	)
 	p_btns.add_child(_place_rotate_btn)
 
 	_place_confirm_btn = Button.new()
@@ -492,6 +506,7 @@ func _build_hud() -> void:
 	shop_btn.pressed.connect(func() -> void:
 		if _timer_modal != null:
 			_timer_modal.visible = false
+		SoundManager.play_shop_open()
 		_world.clear_selection()
 		_shop_panel.open_shop("all")
 	)
@@ -525,6 +540,7 @@ func _build_hud() -> void:
 	_bag_btn.pressed.connect(func() -> void:
 		if _timer_modal != null:
 			_timer_modal.visible = false
+		SoundManager.play_shop_open()
 		_world.clear_selection()
 		_shop_panel.open_shop("bag")
 	)
@@ -595,6 +611,7 @@ func _start_focus_from_menu() -> void:
 
 
 func _on_timer_modal_start_requested(duration_sec: int, reward_coins: int) -> void:
+	SoundManager.play_timer_start()
 	if _start_screen != null and _start_screen.visible:
 		_enter_homestead()
 	_start_timer(duration_sec, reward_coins)
@@ -610,8 +627,29 @@ func _on_reset_garden() -> void:
 	_show_toast("Garden reset to starter cottage!")
 
 
+func _on_sound_toggle_pressed() -> void:
+	var new_enabled: bool = not SaveManager.sound_enabled
+	SaveManager.set_sound_enabled(new_enabled)
+	_refresh_sound_button()
+	if new_enabled:
+		SoundManager.play_ui_tap()
+	_show_toast("Sound on!" if new_enabled else "Sound muted")
+
+
+func _refresh_sound_button() -> void:
+	if _sound_btn == null:
+		return
+	if SaveManager.sound_enabled:
+		CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
+		CozyUITheme.set_button_icon(_sound_btn, "sound_on", 22)
+	else:
+		CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM_DARK, Color("#E3D4B8"), CozyUITheme.COL_WOOD_MUTED, Color("#9B8976"), 21, 16, 10, 6)
+		CozyUITheme.set_button_icon(_sound_btn, "sound_off", 22)
+
+
 func _on_night_toggle_pressed() -> void:
 	var new_night: bool = not SaveManager.is_night
+	SoundManager.play_day_night(new_night)
 	SaveManager.set_night_mode(new_night)
 	_world.set_night_mode(new_night, false)
 	_refresh_night_button()
@@ -632,6 +670,7 @@ func _refresh_night_button() -> void:
 
 
 func _on_pet_adopted(pet_id: String) -> void:
+	SoundManager.play_pet_sound(pet_id)
 	var actor: Node3D = _world.spawn_pet(pet_id, true)
 	var lvl_info: Dictionary = ItemCatalog.get_pet_level_info(pet_id, SaveManager.get_pet_level(pet_id))
 	_show_toast("Welcome %s! %s" % [str(lvl_info.get("name", pet_id)), str(lvl_info.get("sound", ""))])
@@ -652,6 +691,7 @@ func _on_pet_find_requested(pet_id: String) -> void:
 func _on_pet_upgrade_requested(pet_id: String) -> void:
 	var res: Dictionary = _world.upgrade_pet(pet_id)
 	if bool(res.get("ok", false)):
+		SoundManager.play_upgrade()
 		var lvl: int = int(res.get("level", 2))
 		var nm: String = str(res.get("name", pet_id))
 		var pos_var: Variant = _world.get_pet_world_pos(pet_id)
@@ -662,6 +702,7 @@ func _on_pet_upgrade_requested(pet_id: String) -> void:
 		else:
 			_show_toast("Upgraded to %s (Lv.%d)!" % [nm, lvl])
 	elif str(res.get("reason", "")) == "coins":
+		SoundManager.play_error()
 		_show_toast("Need %d coins to upgrade!" % int(res.get("cost", 1)))
 
 
@@ -675,14 +716,17 @@ func _on_habitat_pet_buy_requested(pet_id: String) -> void:
 		return
 	var res: Dictionary = _world.add_inhabitant_to_host(empty_uid, pet_id)
 	if bool(res.get("ok", false)):
+		SoundManager.play_pet_sound(pet_id)
 		_world.select_object(empty_uid)
 		var actor: Node3D = _world.get_habitat_pet_actor(empty_uid)
 		if actor != null:
 			_world.iso_camera.focus_world_point(actor.position, 8.0 if host_item == "dog_house" else 7.6)
 		_show_toast("Added %s! %s" % [str(res.get("name", pet_id)), str(res.get("sound", ""))])
 	elif str(res.get("reason", "")) == "coins":
+		SoundManager.play_error()
 		_show_toast("Need %d coins!" % int(res.get("cost", 1)))
 	elif str(res.get("reason", "")) == "house_lv":
+		SoundManager.play_error()
 		_show_toast("Upgrade Cottage to Lv.%d first!" % int(res.get("req_lv", 2)))
 
 
@@ -700,6 +744,7 @@ func _on_habitat_pet_find_requested(pet_id: String) -> void:
 
 
 func _on_pet_tapped(pet_id: String) -> void:
+	SoundManager.play_pet_sound(pet_id)
 	var is_hab: bool = ItemCatalog.is_habitat_pet(pet_id)
 	var lvl: int = SaveManager.get_pet_level(pet_id)
 	var max_lvl: int = ItemCatalog.get_pet_max_level(pet_id)
@@ -720,8 +765,10 @@ func _on_pet_tapped(pet_id: String) -> void:
 # ============================================================
 func _on_focus_button_pressed() -> void:
 	if _timer.is_running():
+		SoundManager.play_ui_tap()
 		_show_toast("Stay focused! Timer is running.")
 		return
+	SoundManager.play_ui_tap()
 	_world.clear_selection()
 	if _timer_modal != null:
 		_timer_modal.open_picker(20)
@@ -785,6 +832,7 @@ func _on_timer_tick(remaining_sec: int, total_sec: int) -> void:
 
 
 func _on_timer_completed(reward_coins: int, mins: int) -> void:
+	SoundManager.play_celebration()
 	_clear_running_timer_ui()
 	if _start_screen != null and _start_screen.visible:
 		_enter_homestead()
@@ -806,6 +854,7 @@ func _on_celebration_collected() -> void:
 
 
 func _on_timer_cancelled() -> void:
+	SoundManager.play_ui_close()
 	_clear_running_timer_ui()
 	_show_toast("Focus session stopped")
 
@@ -826,6 +875,7 @@ func FocusTimerScript_format(sec: int) -> String:
 # Shop & Placement handlers
 # ============================================================
 func _on_shop_item_bought(item_id: String, bundle_qty: int) -> void:
+	SoundManager.play_buy()
 	var info: Dictionary = ItemCatalog.get_item(item_id)
 	var item_name: String = str(info.get("name", item_id))
 	_show_toast("Bought %d× %s!" % [bundle_qty, item_name])
@@ -866,6 +916,7 @@ func _on_placement_changed(valid: bool, _gx: int, _gz: int) -> void:
 
 
 func _on_place_cancel_pressed() -> void:
+	SoundManager.play_ui_close()
 	_world.cancel_placement()
 	_exit_placement_ui()
 
@@ -873,7 +924,9 @@ func _on_place_cancel_pressed() -> void:
 func _on_place_confirm_pressed() -> void:
 	var res: Dictionary = _world.confirm_placement()
 	if not bool(res.get("ok", false)):
+		SoundManager.play_error()
 		return
+	SoundManager.play_place()
 	var item_id: String = str(res.get("item_id", ""))
 	var info: Dictionary = ItemCatalog.get_item(item_id)
 	var item_name: String = str(info.get("name", item_id))
@@ -896,6 +949,7 @@ func _on_place_confirm_pressed() -> void:
 func _on_object_selected(_uid: int, item_id: String) -> void:
 	if _timer_modal != null:
 		_timer_modal.visible = false
+	SoundManager.play_ui_tap()
 	_selected_pet_id = ""
 	_selected_item_id = item_id
 	_refresh_selection_ui()
@@ -1148,6 +1202,7 @@ func _refresh_habitat_box() -> void:
 
 func _on_prime_color_pressed(color_key: String) -> void:
 	if _world.set_selected_prime_color(color_key):
+		SoundManager.play_paint()
 		var cname: String = str((ItemCatalog.HOUSE_PRIME_COLORS[color_key] as Dictionary)["name"])
 		_show_toast("Roof painted %s!" % cname)
 		_refresh_selection_ui()
@@ -1157,11 +1212,13 @@ func _on_downgrade_selected_pressed() -> void:
 	if not _selected_pet_id.is_empty():
 		var pres: Dictionary = _world.downgrade_pet(_selected_pet_id)
 		if bool(pres.get("ok", false)):
+			SoundManager.play_ui_close()
 			_show_toast("Switched to %s (Lv.%d)!" % [str(pres.get("name", _selected_pet_id)), int(pres.get("level", 1))])
 			_refresh_selection_ui()
 		return
 	var res: Dictionary = _world.downgrade_selected()
 	if bool(res.get("ok", false)):
+		SoundManager.play_ui_close()
 		var new_id: String = str(res.get("new_item_id", ""))
 		var new_info: Dictionary = ItemCatalog.get_item(new_id)
 		_show_toast("Switched to %s (Lv.%d)!" % [str(new_info.get("name", new_id)), int(res.get("level", 1))])
@@ -1170,8 +1227,10 @@ func _on_downgrade_selected_pressed() -> void:
 func _on_toggle_park_pressed() -> void:
 	var mode: String = _world.toggle_selected_park_mode()
 	if mode == "in":
+		SoundManager.play_place()
 		_show_toast("Pulled fully inside garage!")
 	elif mode == "half":
+		SoundManager.play_place()
 		_show_toast("Parked halfway in!")
 	_refresh_selection_ui()
 
@@ -1183,6 +1242,7 @@ func _on_upgrade_selected_pressed() -> void:
 		return
 	var res: Dictionary = _world.upgrade_selected()
 	if bool(res.get("ok", false)):
+		SoundManager.play_upgrade()
 		var new_id: String = str(res.get("new_item_id", ""))
 		var new_info: Dictionary = ItemCatalog.get_item(new_id)
 		var lvl: int = int(res.get("level", 2))
@@ -1195,6 +1255,7 @@ func _on_upgrade_selected_pressed() -> void:
 		else:
 			_show_toast("Upgraded to %s (Lv.%d)!" % [str(new_info.get("name", new_id)), lvl])
 	elif str(res.get("reason", "")) == "coins":
+		SoundManager.play_error()
 		_show_toast("Need %d coins to upgrade!" % int(res.get("cost", 1)))
 
 
@@ -1206,6 +1267,7 @@ func _on_selection_cleared() -> void:
 
 
 func _on_move_selected_pressed() -> void:
+	SoundManager.play_ui_tap()
 	_active_placing_item = _selected_item_id
 	_world.start_moving_selected()
 	_enter_placement_ui(true)
@@ -1213,12 +1275,16 @@ func _on_move_selected_pressed() -> void:
 
 func _on_rotate_selected_pressed() -> void:
 	if not _world.rotate_selected():
+		SoundManager.play_error()
 		_show_toast("Not enough space to rotate here!")
+	else:
+		SoundManager.play_rotate()
 
 
 func _on_store_selected_pressed() -> void:
 	var item_id: String = _world.store_selected()
 	if not item_id.is_empty():
+		SoundManager.play_store()
 		var info: Dictionary = ItemCatalog.get_item(item_id)
 		_show_toast("Stored %s in Bag" % str(info.get("name", item_id)))
 
@@ -1227,11 +1293,13 @@ func _on_store_selected_pressed() -> void:
 # Stats & Toast
 # ============================================================
 func _open_coin_modal() -> void:
+	SoundManager.play_ui_tap()
 	if _coin_modal != null:
 		_coin_modal.open_modal()
 
 
 func _on_coupon_redeemed(msg: String) -> void:
+	SoundManager.play_upgrade()
 	_refresh_hud_stats()
 	if _start_screen != null:
 		_start_screen.refresh_stats()
@@ -1260,6 +1328,7 @@ func _refresh_hud_stats() -> void:
 	if _bag_btn != null:
 		var bag_count: int = SaveManager.get_total_bag_count()
 		_bag_btn.text = "Bag (%d)" % bag_count if bag_count > 0 else "Bag"
+	_refresh_sound_button()
 	_refresh_night_button()
 
 

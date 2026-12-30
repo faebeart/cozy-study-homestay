@@ -102,8 +102,10 @@ func _build_ui() -> void:
 			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c_pill.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			SoundManager.play_ui_tap()
 			coins_pressed.emit()
 		elif ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			SoundManager.play_ui_tap()
 			coins_pressed.emit()
 	)
 	header.add_child(c_pill)
@@ -321,6 +323,8 @@ func open_shop(category: String = "all") -> void:
 
 
 func hide_shop() -> void:
+	if visible:
+		SoundManager.play_ui_close()
 	_clear_touch_state()
 	visible = false
 	closed.emit()
@@ -329,6 +333,7 @@ func hide_shop() -> void:
 func _select_category(cat: String) -> void:
 	if _was_just_swiping():
 		return
+	SoundManager.play_ui_tap()
 	_current_category = cat
 	_update_tab_styles()
 	_rebuild_cards()

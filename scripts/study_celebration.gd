@@ -430,6 +430,7 @@ func _on_coin_stage_gui_input(event: InputEvent) -> void:
 		tapped = true
 	if tapped and not _closing:
 		_spin_boost = 9.0
+		SoundManager.play_coin_ping(randf_range(0.96, 1.08))
 		if _coin_root != null:
 			var ptw: Tween = create_tween()
 			_coin_root.scale = Vector3(1.16, 1.16, 1.16)
@@ -570,6 +571,7 @@ func _process(delta: float) -> void:
 		if _count_timer >= step_dt:
 			_count_timer = 0.0
 			_shown_coins += 1
+			SoundManager.play_coin_ping(0.94 + float(_shown_coins) * 0.06)
 			var noun: String = "Coin" if _shown_coins == 1 else "Coins"
 			_reward_lbl.text = "+%d %s" % [_shown_coins, noun]
 			_reward_panel.pivot_offset = _reward_panel.size * 0.5
@@ -618,6 +620,7 @@ func _on_collect_pressed() -> void:
 	if _closing:
 		return
 	_closing = true
+	SoundManager.play_buy()
 	if _collect_btn != null:
 		_collect_btn.disabled = true
 

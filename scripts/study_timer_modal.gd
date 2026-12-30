@@ -38,6 +38,7 @@ var _reward_lbl: Label = null
 var _reward_icon: TextureRect = null
 var _start_btn: Button = null
 var _demo_row: HBoxContainer = null
+var _amb_buttons: Dictionary = {}
 
 
 func _ready() -> void:
@@ -45,6 +46,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
+	SaveManager.audio_settings_changed.connect(_refresh_ambience_buttons)
+	_refresh_ambience_buttons()
 	_update_wheel_visuals()
 	_update_reward_preview()
 
@@ -178,6 +181,36 @@ func _build_ui() -> void:
 	_reward_lbl = CozyUITheme.make_label("+1 Coin · Next at 40m", 14, CozyUITheme.COL_GOLD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	r_row.add_child(_reward_lbl)
 
+	# Study Ambience selector row
+	var amb_wrap: VBoxContainer = VBoxContainer.new()
+	amb_wrap.add_theme_constant_override("separation", 5)
+	vbox.add_child(amb_wrap)
+
+	amb_wrap.add_child(CozyUITheme.make_label("Focus Ambience", 12, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+
+	var amb_row: HBoxContainer = HBoxContainer.new()
+	amb_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	amb_row.add_theme_constant_override("separation", 6)
+	amb_wrap.add_child(amb_row)
+
+	var amb_opts: Array[Array] = [
+		["nature", "Nature"],
+		["rain", "Rain"],
+		["fireplace", "Fire"],
+		["off", "Off"],
+	]
+	_amb_buttons.clear()
+	for pair: Array in amb_opts:
+		var mode_id: String = str(pair[0])
+		var mode_lbl: String = str(pair[1])
+		var abtn: Button = Button.new()
+		abtn.text = mode_lbl
+		abtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		abtn.custom_minimum_size = Vector2(0, 32)
+		abtn.pressed.connect(_on_ambience_chip_pressed.bind(mode_id))
+		amb_row.add_child(abtn)
+		_amb_buttons[mode_id] = abtn
+
 	# Big Start Studying button
 	_start_btn = Button.new()
 	_start_btn.text = "Start Studying"
@@ -218,12 +251,15 @@ func open_picker(initial_minutes: int = 20) -> void:
 	_scroll_vel = 0.0
 	if _demo_row != null:
 		_demo_row.visible = SaveManager.INFINITE_COINS_TEST_MODE
+	_refresh_ambience_buttons()
 	visible = true
 	_update_wheel_visuals()
 	_update_reward_preview()
 
 
 func close_picker() -> void:
+	if visible:
+		SoundManager.play_ui_close()
 	_touch_active = false
 	_drag_idx = -1
 	_touch_moved = false
@@ -234,11 +270,35 @@ func close_picker() -> void:
 
 
 func set_minutes(mins: int) -> void:
-	_selected_minutes = clampi(mins, MIN_MINUTES, MAX_MINUTES)
+	var new_m: int = clampi(mins, MIN_MINUTES, MAX_MINUTES)
+	if visible and new_m != _selected_minutes:
+		SoundManager.play_wheel_tick()
+	_selected_minutes = new_m
 	_scroll_value = float(_selected_minutes)
 	_scroll_vel = 0.0
 	_update_wheel_visuals()
 	_update_reward_preview()
+
+
+func _on_ambience_chip_pressed(mode_id: String) -> void:
+	if mode_id != "off" and not SaveManager.sound_enabled:
+		SaveManager.set_sound_enabled(true)
+	SaveManager.set_ambience_mode(mode_id)
+	_refresh_ambience_buttons()
+	SoundManager.play_ui_tap()
+
+
+func _refresh_ambience_buttons() -> void:
+	if _amb_buttons.is_empty():
+		return
+	var active_mode: String = SaveManager.ambience_mode if SaveManager.sound_enabled else "off"
+	for mk: Variant in _amb_buttons.keys():
+		var m_id: String = str(mk)
+		var btn: Button = _amb_buttons[mk] as Button
+		if m_id == active_mode:
+			CozyUITheme.style_button(btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 12, 6, 4)
+		else:
+			CozyUITheme.style_button(btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, Color("#D8C1A0"), 11, 12, 6, 4)
 
 
 func get_selected_minutes() -> int:
@@ -268,6 +328,7 @@ func _process(delta: float) -> void:
 		var new_m: int = clampi(roundi(_scroll_value), MIN_MINUTES, MAX_MINUTES)
 		if new_m != _selected_minutes:
 			_selected_minutes = new_m
+			SoundManager.play_wheel_tick()
 			_update_reward_preview()
 	_update_wheel_visuals()
 
@@ -332,6 +393,7 @@ func _input(event: InputEvent) -> void:
 		var new_m: int = clampi(roundi(_scroll_value), MIN_MINUTES, MAX_MINUTES)
 		if new_m != _selected_minutes:
 			_selected_minutes = new_m
+			SoundManager.play_wheel_tick()
 			_update_reward_preview()
 		_update_wheel_visuals()
 		get_viewport().set_input_as_handled()
@@ -376,6 +438,7 @@ func _on_wheel_gui_input(event: InputEvent) -> void:
 		var new_m: int = clampi(roundi(_scroll_value), MIN_MINUTES, MAX_MINUTES)
 		if new_m != _selected_minutes:
 			_selected_minutes = new_m
+			SoundManager.play_wheel_tick()
 			_update_reward_preview()
 		_update_wheel_visuals()
 		_wheel_area.accept_event()
