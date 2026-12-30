@@ -109,3 +109,45 @@ static func make_label(text: String, font_size: int = 15, color: Color = COL_WOO
 	lbl.add_theme_color_override("font_color", color)
 	lbl.horizontal_alignment = align
 	return lbl
+
+
+static func get_safe_area_insets(viewport: Viewport) -> Dictionary:
+	var result: Dictionary = {"top": 0.0, "right": 0.0, "bottom": 0.0, "left": 0.0}
+	if viewport == null:
+		return result
+	var vp_size: Vector2 = viewport.get_visible_rect().size
+	if vp_size.x <= 1.0 or vp_size.y <= 1.0:
+		return result
+
+	if OS.has_feature("web"):
+		var raw: Variant = JavaScriptBridge.eval("window.getCozySafeAreaInsets ? window.getCozySafeAreaInsets() : '0,0,0,0,1'")
+		if raw != null:
+			var parts: PackedStringArray = str(raw).split(",")
+			if parts.size() >= 5:
+				var t: float = parts[0].to_float()
+				var r: float = parts[1].to_float()
+				var b: float = parts[2].to_float()
+				var l: float = parts[3].to_float()
+				var ih: float = parts[4].to_float()
+				if ih > 1.0:
+					var scale_y: float = vp_size.y / ih
+					result["top"] = clampf(t * scale_y, 0.0, 140.0)
+					result["right"] = clampf(r * scale_y, 0.0, 100.0)
+					result["bottom"] = clampf(b * scale_y, 0.0, 120.0)
+					result["left"] = clampf(l * scale_y, 0.0, 100.0)
+		return result
+
+	var screen_size: Vector2i = DisplayServer.screen_get_size()
+	var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
+	if screen_size.x > 0 and screen_size.y > 0 and safe_rect.size.x > 0 and safe_rect.size.y > 0:
+		var scale_x: float = vp_size.x / float(screen_size.x)
+		var scale_y: float = vp_size.y / float(screen_size.y)
+		var top_px: float = maxf(0.0, float(safe_rect.position.y))
+		var left_px: float = maxf(0.0, float(safe_rect.position.x))
+		var right_px: float = maxf(0.0, float(screen_size.x - safe_rect.end.x))
+		var bottom_px: float = maxf(0.0, float(screen_size.y - safe_rect.end.y))
+		result["top"] = clampf(top_px * scale_y, 0.0, 140.0)
+		result["right"] = clampf(right_px * scale_x, 0.0, 100.0)
+		result["bottom"] = clampf(bottom_px * scale_y, 0.0, 120.0)
+		result["left"] = clampf(left_px * scale_x, 0.0, 100.0)
+	return result

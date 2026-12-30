@@ -13,6 +13,7 @@ signal habitat_pet_find_requested(pet_id: String)
 const TOUCH_SCROLL_DEADZONE: float = 10.0
 
 var _current_category: String = "all"
+var _drawer: PanelContainer = null
 var _coins_lbl: Label = null
 var _tab_scroll: ScrollContainer = null
 var _tabs_row: HBoxContainer = null
@@ -41,6 +42,15 @@ func _ready() -> void:
 	SaveManager.pets_changed.connect(_on_data_changed)
 
 
+func _apply_safe_area_margins() -> void:
+	if _drawer == null:
+		return
+	var insets: Dictionary = CozyUITheme.get_safe_area_insets(get_viewport())
+	_drawer.offset_left = float(maxi(10, 8 + int(ceil(float(insets["left"])))))
+	_drawer.offset_right = -float(maxi(10, 8 + int(ceil(float(insets["right"])))))
+	_drawer.offset_bottom = -float(maxi(10, 10 + int(ceil(float(insets["bottom"])))))
+
+
 func _build_ui() -> void:
 	var backdrop: ColorRect = ColorRect.new()
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -53,21 +63,25 @@ func _build_ui() -> void:
 	)
 	add_child(backdrop)
 
-	var drawer: PanelContainer = PanelContainer.new()
-	drawer.anchor_left = 0.0
-	drawer.anchor_right = 1.0
-	drawer.anchor_top = 0.25
-	drawer.anchor_bottom = 1.0
-	drawer.offset_left = 10.0
-	drawer.offset_right = -10.0
-	drawer.offset_top = 0.0
-	drawer.offset_bottom = -8.0
-	CozyUITheme.style_card(drawer, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 24, 14)
-	add_child(drawer)
+	_drawer = PanelContainer.new()
+	_drawer.anchor_left = 0.0
+	_drawer.anchor_right = 1.0
+	_drawer.anchor_top = 0.25
+	_drawer.anchor_bottom = 1.0
+	_drawer.offset_left = 10.0
+	_drawer.offset_right = -10.0
+	_drawer.offset_top = 0.0
+	_drawer.offset_bottom = -8.0
+	CozyUITheme.style_card(_drawer, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 24, 14)
+	add_child(_drawer)
+	_apply_safe_area_margins()
+	call_deferred("_apply_safe_area_margins")
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_apply_safe_area_margins):
+		get_viewport().size_changed.connect(_apply_safe_area_margins)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 10)
-	drawer.add_child(vbox)
+	_drawer.add_child(vbox)
 
 	var header: HBoxContainer = HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)

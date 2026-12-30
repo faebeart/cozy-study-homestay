@@ -6,6 +6,7 @@ signal showcase_pressed()
 signal coins_pressed()
 signal reset_confirmed()
 
+var _root_margin: MarginContainer = null
 var _coins_lbl: Label = null
 var _streak_lbl: Label = null
 var _mins_lbl: Label = null
@@ -26,17 +27,17 @@ func _ready() -> void:
 
 func _build_ui() -> void:
 	# Subtle bottom vignette so the title card pops while keeping the orbiting 3D cottage clear
-	var root_margin: MarginContainer = MarginContainer.new()
-	root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root_margin.add_theme_constant_override("margin_left", 22)
-	root_margin.add_theme_constant_override("margin_right", 22)
-	root_margin.add_theme_constant_override("margin_top", 44)
-	root_margin.add_theme_constant_override("margin_bottom", 34)
-	add_child(root_margin)
+	_root_margin = MarginContainer.new()
+	_root_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_root_margin)
+	_apply_safe_area_margins()
+	call_deferred("_apply_safe_area_margins")
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_apply_safe_area_margins):
+		get_viewport().size_changed.connect(_apply_safe_area_margins)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 12)
-	root_margin.add_child(vbox)
+	_root_margin.add_child(vbox)
 
 	# Floating Title Banner at top
 	var title_card: PanelContainer = PanelContainer.new()
@@ -198,6 +199,16 @@ func refresh_timer_status(running: bool, remaining_sec: int) -> void:
 		_focus_btn.text = "Study Timer · %s" % time_str
 	else:
 		_focus_btn.text = "Study Timer"
+
+
+func _apply_safe_area_margins() -> void:
+	if _root_margin == null:
+		return
+	var insets: Dictionary = CozyUITheme.get_safe_area_insets(get_viewport())
+	_root_margin.add_theme_constant_override("margin_left", maxi(22, 16 + int(ceil(float(insets["left"])))))
+	_root_margin.add_theme_constant_override("margin_right", maxi(22, 16 + int(ceil(float(insets["right"])))))
+	_root_margin.add_theme_constant_override("margin_top", maxi(40, 16 + int(ceil(float(insets["top"])))))
+	_root_margin.add_theme_constant_override("margin_bottom", maxi(30, 16 + int(ceil(float(insets["bottom"])))))
 
 
 func refresh_stats() -> void:

@@ -7,6 +7,7 @@ var _ui_layer: CanvasLayer = null
 var _start_screen: Control = null
 var _shop_panel: Control = null
 var _hud_root: Control = null
+var _hud_margin: MarginContainer = null
 
 var _coins_lbl: Label = null
 var _streak_lbl: Label = null
@@ -147,6 +148,16 @@ func _process(delta: float) -> void:
 		_running_timer_icon.scale = Vector2(sc, sc)
 
 
+func _apply_safe_area_margins() -> void:
+	if _hud_margin == null:
+		return
+	var insets: Dictionary = CozyUITheme.get_safe_area_insets(get_viewport())
+	_hud_margin.add_theme_constant_override("margin_left", maxi(14, 10 + int(ceil(float(insets["left"])))))
+	_hud_margin.add_theme_constant_override("margin_right", maxi(14, 10 + int(ceil(float(insets["right"])))))
+	_hud_margin.add_theme_constant_override("margin_top", maxi(20, 12 + int(ceil(float(insets["top"])))))
+	_hud_margin.add_theme_constant_override("margin_bottom", maxi(20, 14 + int(ceil(float(insets["bottom"])))))
+
+
 func _build_hud() -> void:
 	_hud_root = Control.new()
 	_hud_root.name = "GameplayHUD"
@@ -154,19 +165,19 @@ func _build_hud() -> void:
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_layer.add_child(_hud_root)
 
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	margin.add_theme_constant_override("margin_left", 14)
-	margin.add_theme_constant_override("margin_right", 14)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 20)
-	_hud_root.add_child(margin)
+	_hud_margin = MarginContainer.new()
+	_hud_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_hud_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_root.add_child(_hud_margin)
+	_apply_safe_area_margins()
+	call_deferred("_apply_safe_area_margins")
+	if get_viewport() != null and not get_viewport().size_changed.is_connected(_apply_safe_area_margins):
+		get_viewport().size_changed.connect(_apply_safe_area_margins)
 
 	var outer_v: VBoxContainer = VBoxContainer.new()
 	outer_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	outer_v.add_theme_constant_override("separation", 10)
-	margin.add_child(outer_v)
+	_hud_margin.add_child(outer_v)
 
 	# --- TOP BAR ---
 	var top_bar: HBoxContainer = HBoxContainer.new()
@@ -469,14 +480,14 @@ func _build_hud() -> void:
 
 	# --- MAIN BOTTOM DOCK ---
 	_main_dock = HBoxContainer.new()
-	_main_dock.add_theme_constant_override("separation", 10)
+	_main_dock.add_theme_constant_override("separation", 8)
 	outer_v.add_child(_main_dock)
 
 	var shop_btn: Button = Button.new()
 	shop_btn.text = "Shop"
 	shop_btn.custom_minimum_size = Vector2(0, 52)
 	shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(shop_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 15, 12, 8)
+	CozyUITheme.style_button(shop_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 15, 8, 8)
 	CozyUITheme.set_button_icon(shop_btn, "shop", 20)
 	shop_btn.pressed.connect(func() -> void:
 		if _timer_modal != null:
@@ -491,7 +502,7 @@ func _build_hud() -> void:
 	_focus_btn.custom_minimum_size = Vector2(0, 52)
 	_focus_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_focus_btn.size_flags_stretch_ratio = 1.25
-	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 15, 10, 8)
+	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 15, 8, 8)
 	CozyUITheme.set_button_icon(_focus_btn, "timer", 20)
 	_focus_btn.pressed.connect(_on_focus_button_pressed)
 	_main_dock.add_child(_focus_btn)
@@ -509,7 +520,7 @@ func _build_hud() -> void:
 	_bag_btn.text = "Bag"
 	_bag_btn.custom_minimum_size = Vector2(0, 52)
 	_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_bag_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 12, 8)
+	CozyUITheme.style_button(_bag_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 8, 8)
 	CozyUITheme.set_button_icon(_bag_btn, "bag", 20)
 	_bag_btn.pressed.connect(func() -> void:
 		if _timer_modal != null:
