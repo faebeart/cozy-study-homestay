@@ -38,6 +38,8 @@ var _anim_time: float = 0.0
 var _waypoints: Array[Vector3] = []
 var _walk_speed: float = 1.05
 var _hop_timer: float = 0.0
+var _leap_timer: float = 0.0
+var _leap_dur: float = 0.72
 var _celebrate_timer: float = 0.0
 var _celebrate_base_yaw: float = 0.0
 var _head_look_yaw: float = 0.0
@@ -180,6 +182,36 @@ func trigger_happy_hop() -> void:
 	_hop_timer = 0.45
 
 
+func trigger_fish_leap() -> void:
+	if pet_kind != "fish":
+		return
+	_leap_timer = _leap_dur
+	_hop_timer = 0.0
+
+
+func trigger_pet_love() -> void:
+	if pet_kind == "fish":
+		trigger_fish_leap()
+		if world_ref != null and world_ref.has_method("spawn_water_ripples"):
+			world_ref.spawn_water_ripples(Vector3(position.x, 0.088, position.z), true)
+		return
+	_hop_timer = 0.54
+	if pet_kind == "snail":
+		if world_ref != null and world_ref.has_method("spawn_floating_hearts"):
+			world_ref.spawn_floating_hearts(position + Vector3(0.0, 0.28, 0.0), 1)
+		return
+	# Cats, dogs, and rabbits: happily hop or sit down for pets + float hearts!
+	if not stay_put and (current_state == State.WALK or current_state == State.LAY_DOWN) and randf() < 0.58:
+		current_state = State.SIT
+		_state_timer = randf_range(3.6, 5.2)
+		_waypoints.clear()
+	elif not stay_put and current_state == State.SIT:
+		_state_timer = maxf(_state_timer, 3.0)
+	if world_ref != null and world_ref.has_method("spawn_floating_hearts"):
+		var hy: float = 0.36 if pet_kind == "rabbit" else 0.52
+		world_ref.spawn_floating_hearts(position + Vector3(0.0, hy, 0.0), 2)
+
+
 func play_celebration_twirl() -> void:
 	_celebrate_timer = 0.95
 	_celebrate_base_yaw = deg_to_rad(45.0)
@@ -241,7 +273,8 @@ func _process(delta: float) -> void:
 		return
 
 	if pet_kind == "fish":
-		_swim_angle += _swim_dir * _swim_speed * delta
+		var leap_mult: float = 1.65 if _leap_timer > 0.0 else 1.0
+		_swim_angle += _swim_dir * _swim_speed * leap_mult * delta
 		var r: float = clampf(_orbit_r + sin(_anim_time * 0.8 + _phase) * 0.045, 0.24, 0.46)
 		var next_pos: Vector3 = Vector3(_pond_center.x + cos(_swim_angle) * r, _swim_y, _pond_center.z + sin(_swim_angle) * r)
 		var move_v: Vector3 = next_pos - position
@@ -411,9 +444,22 @@ func _apply_procedural_animation(delta: float) -> void:
 	var br_rot: Vector3 = _rest_rot.get("br", Vector3.ZERO) as Vector3
 
 	if pet_kind == "fish":
+		var leap_y: float = 0.0
+		var leap_pitch: float = 0.0
+		var swish_boost: float = 1.0
+		if _leap_timer > 0.0:
+			_leap_timer = maxf(0.0, _leap_timer - delta)
+			var lp: float = 1.0 - (_leap_timer / _leap_dur)
+			var peak_h: float = 0.58 if pet_level == 1 else (0.64 if pet_level == 2 else 0.72)
+			leap_y = sin(lp * PI) * peak_h
+			leap_pitch = -cos(lp * PI) * 0.68
+			swish_boost = 1.9
+			if _leap_timer <= 0.0 and world_ref != null and world_ref.has_method("spawn_water_ripples"):
+				world_ref.spawn_water_ripples(Vector3(position.x, 0.088, position.z), false)
 		if _model_root != null:
-			_model_root.position.y = hop_y
-		var swish_spd: float = 9.5 if pet_level == 1 else (7.8 if pet_level == 2 else 6.6)
+			_model_root.position.y = hop_y + leap_y
+			_model_root.rotation.x = leap_pitch
+		var swish_spd: float = (9.5 if pet_level == 1 else (7.8 if pet_level == 2 else 6.6)) * swish_boost
 		var swish: float = sin(t * swish_spd)
 		b_pos.y += sin(t * 2.4) * 0.010
 		b_rot.y += -swish * 0.10

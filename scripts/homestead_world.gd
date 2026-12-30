@@ -49,7 +49,8 @@ var occupancy: Dictionary = {} # Vector2i -> uid
 var placed_nodes: Dictionary = {} # uid -> Node3D
 var placed_data: Dictionary = {} # uid -> Dictionary
 
-var _swing_seats: Array[Dictionary] = [] # { "node": Node3D, "phase": float }
+var _swing_seats: Array[Dictionary] = [] # { "node": Node3D, "uid": int, "phase": float, "boost": float, "boost_phase": float }
+var _camp_flames: Array[Dictionary] = [] # { "node": Node3D, "uid": int, "phase": float, "light": OmniLight3D }
 var _anim_time: float = 0.0
 
 # Placement / Move state
@@ -105,7 +106,32 @@ func _process(delta: float) -> void:
 			continue
 		var seat: Node3D = seat_obj as Node3D
 		var phase: float = float(entry.get("phase", 0.0))
-		seat.rotation.x = sin(_anim_time * 1.75 + phase) * 0.16
+		var boost: float = float(entry.get("boost", 0.0))
+		var boost_phase: float = float(entry.get("boost_phase", 0.0))
+		if boost > 0.002:
+			boost *= exp(-1.1 * delta)
+			entry["boost"] = boost
+		else:
+			boost = 0.0
+			entry["boost"] = 0.0
+		seat.rotation.x = sin(_anim_time * 1.75 + phase) * 0.16 + sin(_anim_time * 3.2 + boost_phase) * boost
+
+	# Organic flickering campfire flames + warm hearth light
+	for i: int in range(_camp_flames.size() - 1, -1, -1):
+		var fentry: Dictionary = _camp_flames[i]
+		var f_obj: Variant = fentry.get("node", null)
+		if f_obj == null or not is_instance_valid(f_obj):
+			_camp_flames.remove_at(i)
+			continue
+		var fn: Node3D = f_obj as Node3D
+		var fph: float = float(fentry.get("phase", 0.0))
+		var fwave: float = sin(_anim_time * 11.0 + fph) * 0.08 + sin(_anim_time * 19.3 + fph * 1.7) * 0.05
+		fn.scale = Vector3(1.0 - fwave * 0.45, 1.0 + fwave * 1.35, 1.0 - fwave * 0.45)
+		var l_obj: Variant = fentry.get("light", null)
+		if l_obj != null and is_instance_valid(l_obj):
+			var ol: OmniLight3D = l_obj as OmniLight3D
+			if ol.visible:
+				ol.light_energy = lerpf(0.0, 1.85 + fwave * 2.2, _night_factor)
 
 	# Animate cozy drifting fireflies at night (single batched MultiMeshInstance3D draw call!)
 	if _firefly_mmi != null and _firefly_mm != null:
@@ -899,6 +925,7 @@ func rebuild_from_save() -> void:
 	occupancy.clear()
 	placed_data.clear()
 	_swing_seats.clear()
+	_camp_flames.clear()
 	_glow_materials.clear()
 	_night_lights.clear()
 	for child: Node in _objects_root.get_children():
@@ -935,6 +962,7 @@ func _clear_world_contents() -> void:
 	occupancy.clear()
 	placed_data.clear()
 	_swing_seats.clear()
+	_camp_flames.clear()
 	_glow_materials.clear()
 	_night_lights.clear()
 	for child: Node in _objects_root.get_children():
@@ -1007,6 +1035,8 @@ func enter_showcase_map() -> void:
 	_add_showcase_item(431, "fence", 13, 14, 0)
 	_add_showcase_item(432, "fence", 14, 14, 0)
 	_add_showcase_item(433, "fence", 15, 14, 0)
+	_add_showcase_item(441, "tree_house", 1, 14, 0)
+	_add_showcase_item(442, "campfire_tent", 4, 14, 0)
 
 	_update_all_auto_connects()
 	_sync_all_parked_car_positions()
@@ -1728,19 +1758,27 @@ func _attach_model_to_holder(holder: Node3D, item_id: String, rot: int, gx: int,
 		var model: Node3D = scene.instantiate() as Node3D
 		model.rotation.y = rot_y
 		holder.add_child(model)
-		_register_swing_seats(model)
+		_register_swing_seats(model, uid)
 		_register_glow_materials(model)
-		_attach_night_light_if_needed(holder, item_id)
+		var added_light: OmniLight3D = _attach_night_light_if_needed(holder, item_id)
+		_register_camp_flames(model, uid, added_light)
 		if ItemCatalog.is_color_editable(item_id) and placed_data.has(uid):
 			var pcol: String = str((placed_data[uid] as Dictionary).get("prime_color", ItemCatalog.get_default_prime_color(item_id)))
 			_apply_house_prime_color(model, pcol, ItemCatalog.get_prime_color_mode(item_id))
 
 
-func _register_swing_seats(root: Node) -> void:
+func _register_swing_seats(root: Node, uid: int = -1) -> void:
 	if root.name == "SwingSeat" and root is Node3D:
-		_swing_seats.append({"node": root as Node3D, "phase": randf() * TAU})
+		_swing_seats.append({"node": root as Node3D, "uid": uid, "phase": randf() * TAU, "boost": 0.0, "boost_phase": 0.0})
 	for child: Node in root.get_children():
-		_register_swing_seats(child)
+		_register_swing_seats(child, uid)
+
+
+func _register_camp_flames(root: Node, uid: int, light_node: OmniLight3D) -> void:
+	if root.name.begins_with("CampFlame") and root is Node3D:
+		_camp_flames.append({"node": root as Node3D, "uid": uid, "phase": randf() * TAU, "light": light_node})
+	for child: Node in root.get_children():
+		_register_camp_flames(child, uid, light_node)
 
 
 func _register_glow_materials(root: Node) -> void:
@@ -1760,14 +1798,24 @@ func _register_glow_materials(root: Node) -> void:
 		_register_glow_materials(child)
 
 
-func _attach_night_light_if_needed(holder: Node3D, item_id: String) -> void:
+func _attach_night_light_if_needed(holder: Node3D, item_id: String) -> OmniLight3D:
 	var light_pos: Vector3 = Vector3.ZERO
+	var light_col: Color = Color("#FFBE6B")
 	var add_light: bool = false
 	var omni_range: float = 4.6
 	if item_id.begins_with("cottage_"):
 		light_pos = Vector3(0.0, 1.45, 1.55)
 		add_light = true
 		omni_range = 5.4
+	elif item_id == "tree_house":
+		light_pos = Vector3(0.0, 2.05, 0.72)
+		add_light = true
+		omni_range = 4.8
+	elif item_id == "campfire_tent":
+		light_pos = Vector3(0.44, 0.45, 0.34)
+		light_col = Color("#FF9442")
+		add_light = true
+		omni_range = 5.2
 	elif item_id == "lantern_post":
 		light_pos = Vector3(0.0, 1.15, 0.25)
 		add_light = true
@@ -1792,13 +1840,182 @@ func _attach_night_light_if_needed(holder: Node3D, item_id: String) -> void:
 	if add_light:
 		var ol: OmniLight3D = OmniLight3D.new()
 		ol.position = light_pos
-		ol.light_color = Color("#FFBE6B")
+		ol.light_color = light_col
 		ol.omni_range = omni_range
 		ol.shadow_enabled = false
 		ol.light_energy = lerpf(0.0, 1.65, _night_factor)
 		ol.visible = _night_factor > 0.02
 		holder.add_child(ol)
 		_night_lights.append(ol)
+		return ol
+	return null
+
+
+func trigger_swing_push(uid: int) -> void:
+	var pushed: bool = false
+	for entry: Dictionary in _swing_seats:
+		if int(entry.get("uid", -1)) == uid:
+			entry["boost"] = 0.44
+			entry["boost_phase"] = -_anim_time * 3.2 + PI * 0.5
+			pushed = true
+	if pushed:
+		SoundManager.play_sfx("shop_open", 0.05, -10.5)
+
+
+func spawn_water_ripples(center: Vector3, with_droplets: bool = false) -> void:
+	var ring_count: int = 3 if with_droplets else 2
+	for i: int in range(ring_count):
+		var ring: MeshInstance3D = MeshInstance3D.new()
+		var tm: TorusMesh = TorusMesh.new()
+		tm.inner_radius = 0.28
+		tm.outer_radius = 0.34
+		tm.rings = 16
+		tm.ring_segments = 6
+		ring.mesh = tm
+		var mat: StandardMaterial3D = StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(0.86, 0.97, 1.0, 0.82)
+		ring.material_override = mat
+		ring.position = Vector3(center.x, 0.088, center.z)
+		ring.scale = Vector3(0.22, 0.14, 0.22)
+		add_child(ring)
+		var tw: Tween = create_tween()
+		tw.tween_interval(float(i) * 0.16)
+		tw.tween_property(ring, "scale", Vector3(1.68, 0.10, 1.68), 0.82).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.parallel().tween_property(mat, "albedo_color:a", 0.0, 0.82).set_ease(Tween.EASE_IN)
+		tw.tween_callback(ring.queue_free)
+
+	if with_droplets:
+		var d_mat: StandardMaterial3D = StandardMaterial3D.new()
+		d_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		d_mat.albedo_color = Color(0.82, 0.96, 1.0, 0.92)
+		var d_mesh: SphereMesh = SphereMesh.new()
+		d_mesh.radius = 0.042
+		d_mesh.height = 0.084
+		d_mesh.radial_segments = 6
+		d_mesh.rings = 4
+		for j: int in range(7):
+			var drop: MeshInstance3D = MeshInstance3D.new()
+			drop.mesh = d_mesh
+			drop.material_override = d_mat
+			drop.position = Vector3(center.x, 0.11, center.z)
+			add_child(drop)
+			var ang: float = (float(j) / 7.0) * TAU + randf_range(-0.25, 0.25)
+			var dist: float = randf_range(0.22, 0.42)
+			var peak_y: float = randf_range(0.32, 0.56)
+			var mid_p: Vector3 = Vector3(center.x + cos(ang) * dist * 0.5, peak_y, center.z + sin(ang) * dist * 0.5)
+			var end_p: Vector3 = Vector3(center.x + cos(ang) * dist, 0.06, center.z + sin(ang) * dist)
+			var dtw: Tween = create_tween()
+			dtw.tween_property(drop, "position", mid_p, 0.24).set_ease(Tween.EASE_OUT)
+			dtw.tween_property(drop, "position", end_p, 0.26).set_ease(Tween.EASE_IN)
+			dtw.parallel().tween_property(drop, "scale", Vector3(0.2, 0.2, 0.2), 0.26)
+			dtw.tween_callback(drop.queue_free)
+
+
+func trigger_pond_interaction(uid: int) -> void:
+	var pc: Vector3 = get_pond_center(uid)
+	spawn_water_ripples(Vector3(pc.x, 0.088, pc.z), false)
+	SoundManager.play_sfx("pet_water", 0.06, -8.5)
+	if _habitat_pets.has(uid):
+		var actor: Node3D = _habitat_pets[uid] as Node3D
+		if is_instance_valid(actor) and actor.pet_kind == "fish":
+			actor.trigger_fish_leap()
+			spawn_water_ripples(Vector3(actor.position.x, 0.088, actor.position.z), true)
+
+
+func spawn_campfire_sparks(world_pos: Vector3) -> void:
+	SoundManager.play_sfx("paint_brush", 0.06, -9.5)
+	var s_mesh: BoxMesh = BoxMesh.new()
+	s_mesh.size = Vector3(0.055, 0.055, 0.055)
+	for i: int in range(7):
+		var spark: MeshInstance3D = MeshInstance3D.new()
+		spark.mesh = s_mesh
+		var smat: StandardMaterial3D = StandardMaterial3D.new()
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.albedo_color = Color("#FFE066") if i % 2 == 0 else Color("#FF8C3B")
+		spark.material_override = smat
+		spark.position = world_pos + Vector3(randf_range(-0.12, 0.12), 0.30, randf_range(-0.12, 0.12))
+		add_child(spark)
+		var end_p: Vector3 = spark.position + Vector3(randf_range(-0.28, 0.28), randf_range(0.65, 1.15), randf_range(-0.28, 0.28))
+		var tw: Tween = create_tween().set_parallel(true)
+		tw.tween_property(spark, "position", end_p, 0.85).set_ease(Tween.EASE_OUT)
+		tw.tween_property(spark, "scale", Vector3(0.15, 0.15, 0.15), 0.85)
+		tw.tween_property(smat, "albedo_color:a", 0.0, 0.85)
+		tw.chain().tween_callback(spark.queue_free)
+
+
+func spawn_floating_hearts(world_pos: Vector3, count: int = 2) -> void:
+	var h_mat: StandardMaterial3D = StandardMaterial3D.new()
+	h_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	h_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	h_mat.albedo_color = Color(1.0, 0.42, 0.56, 0.96)
+	var lobe_mesh: SphereMesh = SphereMesh.new()
+	lobe_mesh.radius = 0.056
+	lobe_mesh.height = 0.112
+	lobe_mesh.radial_segments = 8
+	lobe_mesh.rings = 5
+	var tip_mesh: BoxMesh = BoxMesh.new()
+	tip_mesh.size = Vector3(0.105, 0.105, 0.068)
+
+	for i: int in range(count):
+		var heart: Node3D = Node3D.new()
+		var left_lobe: MeshInstance3D = MeshInstance3D.new()
+		left_lobe.mesh = lobe_mesh
+		left_lobe.material_override = h_mat
+		left_lobe.position = Vector3(-0.044, 0.036, 0.0)
+		heart.add_child(left_lobe)
+
+		var right_lobe: MeshInstance3D = MeshInstance3D.new()
+		right_lobe.mesh = lobe_mesh
+		right_lobe.material_override = h_mat
+		right_lobe.position = Vector3(0.044, 0.036, 0.0)
+		heart.add_child(right_lobe)
+
+		var tip: MeshInstance3D = MeshInstance3D.new()
+		tip.mesh = tip_mesh
+		tip.material_override = h_mat
+		tip.position = Vector3(0.0, -0.008, 0.0)
+		tip.rotation_degrees = Vector3(0.0, 0.0, 45.0)
+		heart.add_child(tip)
+
+		var start_p: Vector3 = world_pos + Vector3((float(i) - float(count - 1) * 0.5) * 0.18 + randf_range(-0.05, 0.05), 0.04 * float(i), randf_range(-0.05, 0.05))
+		heart.position = start_p
+		heart.scale = Vector3(0.08, 0.08, 0.08)
+		# Face toward isometric camera (~45° yaw)
+		heart.rotation_degrees = Vector3(0.0, 45.0, 0.0)
+		add_child(heart)
+
+		var end_p: Vector3 = start_p + Vector3(randf_range(-0.18, 0.18), 0.92, randf_range(-0.18, 0.18))
+		var tw: Tween = create_tween()
+		tw.tween_interval(float(i) * 0.12)
+		tw.tween_property(heart, "scale", Vector3(1.15, 1.15, 1.15), 0.18).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tw.parallel().tween_property(heart, "position", end_p, 1.05).set_ease(Tween.EASE_OUT)
+		tw.tween_property(heart, "scale", Vector3(0.05, 0.05, 0.05), 0.24).set_ease(Tween.EASE_IN)
+		tw.tween_callback(heart.queue_free)
+
+
+func _trigger_item_interaction(uid: int, item_id: String, world_pos: Vector3) -> void:
+	if item_id == "tree_swing_lv1":
+		trigger_swing_push(uid)
+	elif item_id == "cozy_pond":
+		trigger_pond_interaction(uid)
+	elif item_id == "campfire_tent":
+		var holder: Node3D = placed_nodes.get(uid, null) as Node3D
+		var fire_pos: Vector3 = world_pos
+		if holder != null and placed_data.has(uid):
+			var rot_y: float = float(int((placed_data[uid] as Dictionary).get("rot", 0))) * (-PI * 0.5)
+			fire_pos = holder.position + Vector3(0.44, 0.0, 0.34).rotated(Vector3.UP, rot_y)
+		spawn_campfire_sparks(fire_pos)
+	elif ItemCatalog.is_rabbit_cage(item_id):
+		for rid: String in ["pet_rabbit_white", "pet_rabbit_lop"]:
+			if _pet_actors.has(rid):
+				var r_actor: Node3D = _pet_actors[rid] as Node3D
+				if is_instance_valid(r_actor):
+					r_actor.trigger_pet_love()
+		SoundManager.play_pet_sound("pet_rabbit_white")
 
 
 # ============================================================
@@ -2182,13 +2399,13 @@ func _on_ground_tapped(screen_pos: Vector2) -> void:
 			var hd: float = Vector2(world_pos.x - h_actor.position.x, world_pos.z - h_actor.position.z).length()
 			var h_tap_r: float = 0.56 if h_actor.pet_kind == "dog" else (0.44 if h_actor.pet_kind == "snail" else 0.48)
 			if hd < h_tap_r:
-				h_actor.trigger_happy_hop()
+				h_actor.trigger_pet_love()
 				pet_tapped.emit(h_actor.pet_id)
 				if not showcase_mode:
 					select_object(h_uid)
 				return
 
-	# Check pet tap first for cute hop & meow/woof!
+	# Check pet tap first for cute hop, sit & floating hearts!
 	for pid_var: Variant in _pet_actors.keys():
 		var pid: String = str(pid_var)
 		var actor: Node3D = _pet_actors[pid] as Node3D
@@ -2196,18 +2413,20 @@ func _on_ground_tapped(screen_pos: Vector2) -> void:
 			var d: float = Vector2(world_pos.x - actor.position.x, world_pos.z - actor.position.z).length()
 			var tap_r: float = 0.42 if actor.pet_kind == "snail" else 0.58
 			if d < tap_r:
-				actor.trigger_happy_hop()
+				actor.trigger_pet_love()
 				pet_tapped.emit(pid)
 				return
-
-	if showcase_mode:
-		return
 
 	var cell: Vector2i = world_to_grid_raw(world_pos)
 	if occupancy.has(cell):
 		var uid: int = int(occupancy[cell])
+		var tapped_item_id: String = str((placed_data[uid] as Dictionary)["item_id"]) if placed_data.has(uid) else ""
+		if not tapped_item_id.is_empty():
+			_trigger_item_interaction(uid, tapped_item_id, world_pos)
+		if showcase_mode:
+			return
 		select_object(uid)
-	else:
+	elif not showcase_mode:
 		clear_selection()
 
 
