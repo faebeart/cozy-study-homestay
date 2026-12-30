@@ -49,8 +49,8 @@ var occupancy: Dictionary = {} # Vector2i -> uid
 var placed_nodes: Dictionary = {} # uid -> Node3D
 var placed_data: Dictionary = {} # uid -> Dictionary
 
-var _swing_seats: Array[Dictionary] = [] # { "node": Node3D, "uid": int, "phase": float, "boost": float, "boost_phase": float }
-var _camp_flames: Array[Dictionary] = [] # { "node": Node3D, "uid": int, "phase": float, "light": OmniLight3D }
+var _swing_seats: Array[Dictionary] = [] # { "node": Node3D, "uid": int, "phase": float, "angle": float, "vel": float }
+var _camp_flames: Array[Dictionary] = [] # { "node": Node3D, "uid": int, "phase": float, "light": OmniLight3D, "mats": Array }
 var _anim_time: float = 0.0
 
 # Placement / Move state
@@ -98,6 +98,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_anim_time += delta
+	var dt_sw: float = minf(delta, 0.05)
 	for i: int in range(_swing_seats.size() - 1, -1, -1):
 		var entry: Dictionary = _swing_seats[i]
 		var seat_obj: Variant = entry.get("node", null)
@@ -106,17 +107,17 @@ func _process(delta: float) -> void:
 			continue
 		var seat: Node3D = seat_obj as Node3D
 		var phase: float = float(entry.get("phase", 0.0))
-		var boost: float = float(entry.get("boost", 0.0))
-		var boost_phase: float = float(entry.get("boost_phase", 0.0))
-		if boost > 0.002:
-			boost *= exp(-1.1 * delta)
-			entry["boost"] = boost
-		else:
-			boost = 0.0
-			entry["boost"] = 0.0
-		seat.rotation.x = sin(_anim_time * 1.75 + phase) * 0.16 + sin(_anim_time * 3.2 + boost_phase) * boost
+		var angle: float = float(entry.get("angle", 0.0))
+		var vel: float = float(entry.get("vel", 0.0))
+		var breeze: float = sin(_anim_time * 1.75 + phase) * 0.55
+		var accel: float = -7.84 * angle - 1.15 * vel + breeze
+		vel += accel * dt_sw
+		angle = clampf(angle + vel * dt_sw, -0.78, 0.78)
+		entry["angle"] = angle
+		entry["vel"] = vel
+		seat.rotation.x = angle
 
-	# Organic flickering campfire flames + warm hearth light
+	# Organic flickering campfire flames + warm hearth light + blazing flame emission
 	for i: int in range(_camp_flames.size() - 1, -1, -1):
 		var fentry: Dictionary = _camp_flames[i]
 		var f_obj: Variant = fentry.get("node", null)
@@ -127,6 +128,11 @@ func _process(delta: float) -> void:
 		var fph: float = float(fentry.get("phase", 0.0))
 		var fwave: float = sin(_anim_time * 11.0 + fph) * 0.08 + sin(_anim_time * 19.3 + fph * 1.7) * 0.05
 		fn.scale = Vector3(1.0 - fwave * 0.45, 1.0 + fwave * 1.35, 1.0 - fwave * 0.45)
+		var base_em: float = lerpf(0.65, 2.85, _night_factor)
+		var flick_em: float = fwave * lerpf(0.35, 2.2, _night_factor)
+		for fm_var: Variant in (fentry.get("mats", []) as Array):
+			if fm_var is BaseMaterial3D:
+				(fm_var as BaseMaterial3D).emission_energy_multiplier = maxf(0.25, base_em + flick_em)
 		var l_obj: Variant = fentry.get("light", null)
 		if l_obj != null and is_instance_valid(l_obj):
 			var ol: OmniLight3D = l_obj as OmniLight3D
@@ -1769,14 +1775,37 @@ func _attach_model_to_holder(holder: Node3D, item_id: String, rot: int, gx: int,
 
 func _register_swing_seats(root: Node, uid: int = -1) -> void:
 	if root.name == "SwingSeat" and root is Node3D:
-		_swing_seats.append({"node": root as Node3D, "uid": uid, "phase": randf() * TAU, "boost": 0.0, "boost_phase": 0.0})
+		_swing_seats.append({"node": root as Node3D, "uid": uid, "phase": randf() * TAU, "angle": 0.0, "vel": 0.0})
 	for child: Node in root.get_children():
 		_register_swing_seats(child, uid)
 
 
+func _collect_flame_mats(node: Node, out_mats: Array) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			for s_i: int in range(mi.mesh.get_surface_count()):
+				var orig_mat: Material = mi.mesh.surface_get_material(s_i)
+				if orig_mat is BaseMaterial3D:
+					var mat_copy: BaseMaterial3D = (orig_mat.duplicate() as BaseMaterial3D)
+					mat_copy.emission_enabled = true
+					if orig_mat.resource_name.contains("Glow"):
+						mat_copy.emission = Color("#FFD45C")
+					else:
+						mat_copy.emission = Color("#FF6E1A")
+					mat_copy.emission_energy_multiplier = lerpf(0.65, 2.85, _night_factor)
+					mi.set_surface_override_material(s_i, mat_copy)
+					out_mats.append(mat_copy)
+	for ch: Node in node.get_children():
+		_collect_flame_mats(ch, out_mats)
+
+
 func _register_camp_flames(root: Node, uid: int, light_node: OmniLight3D) -> void:
 	if root.name.begins_with("CampFlame") and root is Node3D:
-		_camp_flames.append({"node": root as Node3D, "uid": uid, "phase": randf() * TAU, "light": light_node})
+		var flame_mats: Array = []
+		_collect_flame_mats(root, flame_mats)
+		_camp_flames.append({"node": root as Node3D, "uid": uid, "phase": randf() * TAU, "light": light_node, "mats": flame_mats})
+		return
 	for child: Node in root.get_children():
 		_register_camp_flames(child, uid, light_node)
 
@@ -1855,8 +1884,10 @@ func trigger_swing_push(uid: int) -> void:
 	var pushed: bool = false
 	for entry: Dictionary in _swing_seats:
 		if int(entry.get("uid", -1)) == uid:
-			entry["boost"] = 0.44
-			entry["boost_phase"] = -_anim_time * 3.2 + PI * 0.5
+			var angle: float = float(entry.get("angle", 0.0))
+			var vel: float = float(entry.get("vel", 0.0))
+			var dir: float = (-1.0 if angle > 0.02 else 1.0) if absf(vel) < 0.08 else (1.0 if vel >= 0.0 else -1.0)
+			entry["vel"] = clampf(vel + dir * 1.35, -2.6, 2.6)
 			pushed = true
 	if pushed:
 		SoundManager.play_sfx("shop_open", 0.05, -10.5)
