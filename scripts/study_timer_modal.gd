@@ -7,17 +7,29 @@ const FocusTimerScript = preload("res://scripts/focus_timer.gd")
 
 const MIN_MINUTES: int = 1
 const MAX_MINUTES: int = 180
-const ROW_HEIGHT: float = 44.0
-const WHEEL_HEIGHT: float = 216.0
+const ROW_HEIGHT: float = 46.0
+const WHEEL_HEIGHT: float = 228.0
+const TAP_SLOP_PX: float = 6.0
+const MAX_FLING_VEL: float = 16.0
 
 var _selected_minutes: int = 20
 var _scroll_value: float = 20.0
 var _scroll_vel: float = 0.0
-var _dragging: bool = false
+
+# Unified touch state (always in global/viewport coordinates!)
+var _touch_active: bool = false
 var _drag_idx: int = -1
-var _drag_last_y: float = 0.0
+var _touch_start_y: float = 0.0
+var _touch_last_y: float = 0.0
+var _touch_start_scroll: float = 20.0
+var _touch_moved: bool = false
+var _last_drag_ms: int = 0
+
+# Desktop mouse drag state
 var _mouse_dragging: bool = false
+var _mouse_start_y: float = 0.0
 var _mouse_last_y: float = 0.0
+var _mouse_start_scroll: float = 20.0
 
 var _wheel_area: Control = null
 var _row_labels: Array[Label] = []
@@ -41,9 +53,13 @@ func _build_ui() -> void:
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.color = Color(0.14, 0.10, 0.06, 0.52)
 	backdrop.gui_input.connect(func(ev: InputEvent) -> void:
+		if _touch_active:
+			return
 		if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
 			close_picker()
 		elif ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			if _wheel_area != null and _wheel_area.get_global_rect().has_point((ev as InputEventScreenTouch).position):
+				return
 			close_picker()
 	)
 	add_child(backdrop)
@@ -54,7 +70,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(340, 0)
+	card.custom_minimum_size = Vector2(344, 0)
 	CozyUITheme.style_card(card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 20)
 	center.add_child(card)
 
@@ -81,7 +97,7 @@ func _build_ui() -> void:
 	header.add_child(close_btn)
 
 	# Hint
-	vbox.add_child(CozyUITheme.make_label("Scroll to pick your study time", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(CozyUITheme.make_label("Swipe or tap to pick your study time", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	# Wheel picker container
 	var wheel_frame: PanelContainer = PanelContainer.new()
@@ -101,8 +117,8 @@ func _build_ui() -> void:
 	band.anchor_right = 0.96
 	band.anchor_top = 0.5
 	band.anchor_bottom = 0.5
-	band.offset_top = -23.0
-	band.offset_bottom = 23.0
+	band.offset_top = -24.0
+	band.offset_bottom = 24.0
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	band.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 2, 0, 0, false))
 	_wheel_area.add_child(band)
@@ -193,19 +209,20 @@ func _build_ui() -> void:
 
 func open_picker(initial_minutes: int = 20) -> void:
 	set_minutes(initial_minutes)
-	_scroll_value = float(_selected_minutes)
-	_scroll_vel = 0.0
-	_dragging = false
+	_touch_active = false
 	_drag_idx = -1
+	_touch_moved = false
 	_mouse_dragging = false
+	_scroll_vel = 0.0
 	visible = true
 	_update_wheel_visuals()
 	_update_reward_preview()
 
 
 func close_picker() -> void:
-	_dragging = false
+	_touch_active = false
 	_drag_idx = -1
+	_touch_moved = false
 	_mouse_dragging = false
 	_scroll_vel = 0.0
 	visible = false
@@ -227,10 +244,10 @@ func get_selected_minutes() -> int:
 func _process(delta: float) -> void:
 	if not visible:
 		return
-	if not _dragging and not _mouse_dragging:
+	if not _touch_active and not _mouse_dragging:
 		if absf(_scroll_vel) > 0.25:
 			_scroll_value += _scroll_vel * delta
-			_scroll_vel *= exp(-7.0 * delta)
+			_scroll_vel *= exp(-7.5 * delta)
 			if _scroll_value < float(MIN_MINUTES):
 				_scroll_value = float(MIN_MINUTES)
 				_scroll_vel = 0.0
@@ -240,7 +257,7 @@ func _process(delta: float) -> void:
 		else:
 			_scroll_vel = 0.0
 			var target: float = clampf(round(_scroll_value), float(MIN_MINUTES), float(MAX_MINUTES))
-			_scroll_value = lerpf(_scroll_value, target, clampf(delta * 14.0, 0.0, 1.0))
+			_scroll_value = lerpf(_scroll_value, target, clampf(delta * 15.0, 0.0, 1.0))
 			if absf(_scroll_value - target) < 0.005:
 				_scroll_value = target
 
@@ -248,45 +265,82 @@ func _process(delta: float) -> void:
 		if new_m != _selected_minutes:
 			_selected_minutes = new_m
 			_update_reward_preview()
-		_update_wheel_visuals()
-
-
-func _apply_drag_delta(dy: float, dt: float) -> void:
-	var dv: float = -dy / ROW_HEIGHT
-	_scroll_value = clampf(_scroll_value + dv, float(MIN_MINUTES), float(MAX_MINUTES))
-	_scroll_vel = clampf(lerpf(_scroll_vel, dv / maxf(dt, 0.008), 0.45), -45.0, 45.0)
-	var new_m: int = clampi(roundi(_scroll_value), MIN_MINUTES, MAX_MINUTES)
-	if new_m != _selected_minutes:
-		_selected_minutes = new_m
-		_update_reward_preview()
 	_update_wheel_visuals()
 
 
-func _on_wheel_gui_input(event: InputEvent) -> void:
+func _input(event: InputEvent) -> void:
+	if not visible:
+		return
+
+	# Block mobile Web emulated mouse events while touching/dragging the wheel
+	if event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION:
+		var mev: InputEventMouse = event as InputEventMouse
+		if _touch_active or (_wheel_area != null and _wheel_area.get_global_rect().has_point(mev.position)):
+			get_viewport().set_input_as_handled()
+		return
+
+	# Single source of truth for ALL touch input (pure global/viewport coords!)
 	if event is InputEventScreenTouch:
 		var ev: InputEventScreenTouch = event as InputEventScreenTouch
-		if ev.pressed and _drag_idx == -1:
-			_dragging = true
-			_drag_idx = ev.index
-			_drag_last_y = ev.position.y
-			_scroll_vel = 0.0
-			_wheel_area.accept_event()
-		elif not ev.pressed and ev.index == _drag_idx:
-			_dragging = false
+		if ev.pressed:
+			if _drag_idx == -1 and _wheel_area != null and _wheel_area.get_global_rect().has_point(ev.position):
+				_touch_active = true
+				_drag_idx = ev.index
+				_touch_start_y = ev.position.y
+				_touch_last_y = ev.position.y
+				_touch_start_scroll = _scroll_value
+				_touch_moved = false
+				_scroll_vel = 0.0
+				_last_drag_ms = Time.get_ticks_msec()
+				get_viewport().set_input_as_handled()
+		elif ev.index == _drag_idx:
+			if not _touch_moved and _wheel_area != null:
+				# Tap-to-step: tapping a row above/below center selects it smoothly
+				var cy: float = _wheel_area.get_global_rect().get_center().y
+				var row_off: int = roundi((ev.position.y - cy) / ROW_HEIGHT)
+				if row_off != 0:
+					_scroll_vel = 0.0
+					set_minutes(_selected_minutes + clampi(row_off, -2, 2))
+			elif Time.get_ticks_msec() - _last_drag_ms > 90:
+				# Finger paused before lifting -> snap cleanly without drifting
+				_scroll_vel = 0.0
+			_touch_active = false
 			_drag_idx = -1
-			_wheel_area.accept_event()
+			_touch_moved = false
+			get_viewport().set_input_as_handled()
 		return
 
 	if event is InputEventScreenDrag:
 		var dev: InputEventScreenDrag = event as InputEventScreenDrag
-		if _dragging and dev.index == _drag_idx:
-			var dy: float = dev.position.y - _drag_last_y
-			_drag_last_y = dev.position.y
-			_apply_drag_delta(dy, get_process_delta_time())
-			_wheel_area.accept_event()
+		if not _touch_active or dev.index != _drag_idx:
+			return
+		var total_dy: float = dev.position.y - _touch_start_y
+		var frame_dy: float = clampf(dev.position.y - _touch_last_y, -ROW_HEIGHT * 2.0, ROW_HEIGHT * 2.0)
+		if absf(total_dy) >= TAP_SLOP_PX:
+			_touch_moved = true
+		# Exact 1:1 finger-locked scroll (zero coordinate mismatch, zero jumps!)
+		_scroll_value = clampf(_touch_start_scroll - (total_dy / ROW_HEIGHT), float(MIN_MINUTES), float(MAX_MINUTES))
+		var dt: float = maxf(get_process_delta_time(), 0.012)
+		var inst_v: float = (-frame_dy / ROW_HEIGHT) / dt
+		_scroll_vel = clampf(lerpf(_scroll_vel, inst_v, 0.35), -MAX_FLING_VEL, MAX_FLING_VEL)
+		_touch_last_y = dev.position.y
+		_last_drag_ms = Time.get_ticks_msec()
+		var new_m: int = clampi(roundi(_scroll_value), MIN_MINUTES, MAX_MINUTES)
+		if new_m != _selected_minutes:
+			_selected_minutes = new_m
+			_update_reward_preview()
+		_update_wheel_visuals()
+		get_viewport().set_input_as_handled()
+
+
+func _on_wheel_gui_input(event: InputEvent) -> void:
+	# Desktop mouse only (touch is handled exclusively in _input() above!)
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		return
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
 		return
 
-	if event is InputEventMouseButton and event.device != InputEvent.DEVICE_ID_EMULATION:
+	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			set_minutes(_selected_minutes - 1)
@@ -297,45 +351,46 @@ func _on_wheel_gui_input(event: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
 				_mouse_dragging = true
+				_mouse_start_y = mb.position.y
 				_mouse_last_y = mb.position.y
+				_mouse_start_scroll = _scroll_value
 				_scroll_vel = 0.0
 			else:
 				_mouse_dragging = false
 			_wheel_area.accept_event()
 		return
 
-	if event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION and _mouse_dragging:
+	if event is InputEventMouseMotion and _mouse_dragging:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		var dy: float = mm.position.y - _mouse_last_y
+		var total_dy: float = mm.position.y - _mouse_start_y
+		var frame_dy: float = clampf(mm.position.y - _mouse_last_y, -ROW_HEIGHT * 2.0, ROW_HEIGHT * 2.0)
+		_scroll_value = clampf(_mouse_start_scroll - (total_dy / ROW_HEIGHT), float(MIN_MINUTES), float(MAX_MINUTES))
+		var dt: float = maxf(get_process_delta_time(), 0.012)
+		var inst_v: float = (-frame_dy / ROW_HEIGHT) / dt
+		_scroll_vel = clampf(lerpf(_scroll_vel, inst_v, 0.35), -MAX_FLING_VEL, MAX_FLING_VEL)
 		_mouse_last_y = mm.position.y
-		_apply_drag_delta(dy, get_process_delta_time())
+		var new_m: int = clampi(roundi(_scroll_value), MIN_MINUTES, MAX_MINUTES)
+		if new_m != _selected_minutes:
+			_selected_minutes = new_m
+			_update_reward_preview()
+		_update_wheel_visuals()
 		_wheel_area.accept_event()
 
 
-func _input(event: InputEvent) -> void:
-	# Allow dragging to continue smoothly even if finger slips outside the wheel box
-	if not visible or not _dragging:
-		return
-	if event is InputEventScreenTouch:
-		var ev: InputEventScreenTouch = event as InputEventScreenTouch
-		if not ev.pressed and ev.index == _drag_idx:
-			_dragging = false
-			_drag_idx = -1
-			get_viewport().set_input_as_handled()
-	elif event is InputEventScreenDrag:
-		var dev: InputEventScreenDrag = event as InputEventScreenDrag
-		if dev.index == _drag_idx:
-			var local_y: float = _wheel_area.get_global_transform().affine_inverse().basis_xform(dev.position).y
-			var dy: float = local_y - _drag_last_y
-			_drag_last_y = local_y
-			_apply_drag_delta(dy, get_process_delta_time())
-			get_viewport().set_input_as_handled()
+func _format_row_label(mins: int) -> String:
+	if mins < 60:
+		return "%d min" % mins
+	var hrs: int = floori(float(mins) / 60.0)
+	var rem: int = mins % 60
+	if rem == 0:
+		return "%d min (%dh)" % [mins, hrs]
+	return "%d min (%dh %02dm)" % [mins, hrs, rem]
 
 
 func _update_wheel_visuals() -> void:
 	if _wheel_area == null or _row_labels.is_empty():
 		return
-	var w: float = _wheel_area.size.x if _wheel_area.size.x > 10.0 else 280.0
+	var w: float = _wheel_area.size.x if _wheel_area.size.x > 10.0 else 284.0
 	var cy: float = WHEEL_HEIGHT * 0.5
 	var base_m: int = roundi(_scroll_value)
 
@@ -349,8 +404,9 @@ func _update_wheel_visuals() -> void:
 		lbl.visible = true
 		var delta_rows: float = float(m_val) - _scroll_value
 		var dist: float = absf(delta_rows)
-		lbl.text = "%d min" % m_val
-		var fsize: int = int(round(lerpf(27.0, 14.0, clampf(dist / 2.2, 0.0, 1.0))))
+		lbl.text = _format_row_label(m_val)
+		var max_fs: float = 22.0 if m_val >= 60 else 26.0
+		var fsize: int = int(round(lerpf(max_fs, 13.0, clampf(dist / 2.2, 0.0, 1.0))))
 		lbl.add_theme_font_size_override("font_size", fsize)
 		var alpha: float = clampf(1.0 - dist * 0.36, 0.08, 1.0)
 		var col: Color = CozyUITheme.COL_WOOD_DARK if dist < 0.45 else CozyUITheme.COL_WOOD_MUTED
