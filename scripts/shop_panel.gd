@@ -1,6 +1,7 @@
 extends Control
 
 signal closed()
+signal coins_pressed()
 signal item_place_requested(item_id: String)
 signal item_bought(item_id: String, bundle_qty: int)
 signal pet_adopted(pet_id: String)
@@ -77,9 +78,21 @@ func _build_ui() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
-	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "INF", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 16, 10, 4)
+	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 16, 10, 4)
 	_coins_lbl = c_data["label"] as Label
-	header.add_child(c_data["panel"] as PanelContainer)
+	var c_pill: PanelContainer = c_data["panel"] as PanelContainer
+	c_pill.mouse_filter = Control.MOUSE_FILTER_STOP
+	c_pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for ch: Node in c_pill.get_children():
+		if ch is Control:
+			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c_pill.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			coins_pressed.emit()
+		elif ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			coins_pressed.emit()
+	)
+	header.add_child(c_pill)
 
 	var close_btn: Button = Button.new()
 	close_btn.text = ""

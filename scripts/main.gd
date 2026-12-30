@@ -16,6 +16,7 @@ var _focus_btn: Button = null
 var _focus_cancel_btn: Button = null
 var _timer_modal: Control = null
 var _celebration: Control = null
+var _coin_modal: Control = null
 var _running_timer_bar: PanelContainer = null
 var _running_timer_icon: TextureRect = null
 var _running_time_lbl: Label = null
@@ -90,6 +91,7 @@ func _ready() -> void:
 	_shop_panel.pet_upgrade_requested.connect(_on_pet_upgrade_requested)
 	_shop_panel.habitat_pet_buy_requested.connect(_on_habitat_pet_buy_requested)
 	_shop_panel.habitat_pet_find_requested.connect(_on_habitat_pet_find_requested)
+	_shop_panel.coins_pressed.connect(_open_coin_modal)
 
 	_start_screen = Control.new()
 	_start_screen.name = "StartScreen"
@@ -98,6 +100,7 @@ func _ready() -> void:
 	_start_screen.enter_pressed.connect(_enter_homestead)
 	_start_screen.start_focus_pressed.connect(_start_focus_from_menu)
 	_start_screen.showcase_pressed.connect(_enter_showcase_map)
+	_start_screen.coins_pressed.connect(_open_coin_modal)
 	_start_screen.reset_confirmed.connect(_on_reset_garden)
 
 	_timer_modal = Control.new()
@@ -111,6 +114,12 @@ func _ready() -> void:
 	_celebration.set_script(load("res://scripts/study_celebration.gd"))
 	_ui_layer.add_child(_celebration)
 	_celebration.collected.connect(_on_celebration_collected)
+
+	_coin_modal = Control.new()
+	_coin_modal.name = "CoinModal"
+	_coin_modal.set_script(load("res://scripts/coin_modal.gd"))
+	_ui_layer.add_child(_coin_modal)
+	_coin_modal.coupon_redeemed.connect(_on_coupon_redeemed)
 
 	SaveManager.coins_changed.connect(_on_coins_changed)
 	SaveManager.inventory_changed.connect(_on_inventory_changed)
@@ -167,7 +176,19 @@ func _build_hud() -> void:
 
 	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF3CC"), CozyUITheme.COL_GOLD_DARK, 15, 18, 11, 5)
 	_coins_lbl = c_data["label"] as Label
-	top_bar.add_child(c_data["panel"] as PanelContainer)
+	var c_pill: PanelContainer = c_data["panel"] as PanelContainer
+	c_pill.mouse_filter = Control.MOUSE_FILTER_STOP
+	c_pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for ch: Node in c_pill.get_children():
+		if ch is Control:
+			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c_pill.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			_open_coin_modal()
+		elif ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			_open_coin_modal()
+	)
+	top_bar.add_child(c_pill)
 
 	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE6D8"), CozyUITheme.COL_TERRACOTTA, 15, 18, 11, 5)
 	_streak_lbl = s_data["label"] as Label
@@ -1194,6 +1215,22 @@ func _on_store_selected_pressed() -> void:
 # ============================================================
 # Stats & Toast
 # ============================================================
+func _open_coin_modal() -> void:
+	if _coin_modal != null:
+		_coin_modal.open_modal()
+
+
+func _on_coupon_redeemed(msg: String) -> void:
+	_refresh_hud_stats()
+	if _start_screen != null:
+		_start_screen.refresh_stats()
+	if _shop_panel != null and _shop_panel.visible:
+		_shop_panel.call("_rebuild_cards")
+	if _select_bar != null and _select_bar.visible:
+		_refresh_selection_ui()
+	_show_toast(msg)
+
+
 func _on_coins_changed(_c: int) -> void:
 	_refresh_hud_stats()
 	if _select_bar != null and _select_bar.visible:

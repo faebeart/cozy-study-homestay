@@ -37,6 +37,7 @@ var _reward_panel: PanelContainer = null
 var _reward_lbl: Label = null
 var _reward_icon: TextureRect = null
 var _start_btn: Button = null
+var _demo_row: HBoxContainer = null
 
 
 func _ready() -> void:
@@ -191,10 +192,11 @@ func _build_ui() -> void:
 	)
 	vbox.add_child(_start_btn)
 
-	# Subtle demo link for quick animation testing
-	var demo_row: HBoxContainer = HBoxContainer.new()
-	demo_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_child(demo_row)
+	# Subtle demo link for quick animation testing (only visible when FAEBE test mode is unlocked!)
+	_demo_row = HBoxContainer.new()
+	_demo_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_demo_row.visible = SaveManager.INFINITE_COINS_TEST_MODE
+	vbox.add_child(_demo_row)
 
 	var demo_btn: Button = Button.new()
 	demo_btn.text = "5s Demo (+1 Coin)"
@@ -204,7 +206,7 @@ func _build_ui() -> void:
 		visible = false
 		start_requested.emit(5, 1)
 	)
-	demo_row.add_child(demo_btn)
+	_demo_row.add_child(demo_btn)
 
 
 func open_picker(initial_minutes: int = 20) -> void:
@@ -214,6 +216,8 @@ func open_picker(initial_minutes: int = 20) -> void:
 	_touch_moved = false
 	_mouse_dragging = false
 	_scroll_vel = 0.0
+	if _demo_row != null:
+		_demo_row.visible = SaveManager.INFINITE_COINS_TEST_MODE
 	visible = true
 	_update_wheel_visuals()
 	_update_reward_preview()

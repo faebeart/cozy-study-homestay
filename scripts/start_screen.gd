@@ -3,6 +3,7 @@ extends Control
 signal enter_pressed()
 signal start_focus_pressed()
 signal showcase_pressed()
+signal coins_pressed()
 signal reset_confirmed()
 
 var _coins_lbl: Label = null
@@ -80,7 +81,19 @@ func _build_ui() -> void:
 
 	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 17, 10, 5)
 	_coins_lbl = c_data["label"] as Label
-	stats_row.add_child(c_data["panel"] as PanelContainer)
+	var c_pill: PanelContainer = c_data["panel"] as PanelContainer
+	c_pill.mouse_filter = Control.MOUSE_FILTER_STOP
+	c_pill.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for ch: Node in c_pill.get_children():
+		if ch is Control:
+			(ch as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c_pill.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			coins_pressed.emit()
+		elif ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			coins_pressed.emit()
+	)
+	stats_row.add_child(c_pill)
 
 	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE4D6"), CozyUITheme.COL_TERRACOTTA, 14, 17, 10, 5)
 	_streak_lbl = s_data["label"] as Label

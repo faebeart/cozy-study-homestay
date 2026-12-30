@@ -7,10 +7,10 @@ signal pets_changed()
 signal night_mode_changed(is_night: bool)
 
 const DEFAULT_SAVE_PATH: String = "user://homestead_save.json"
-const INFINITE_COINS_TEST_MODE: bool = true
 
 var save_path: String = DEFAULT_SAVE_PATH
-var coins: int = 999999 if INFINITE_COINS_TEST_MODE else 3
+var INFINITE_COINS_TEST_MODE: bool = false
+var coins: int = 3
 var streak_days: int = 1
 var last_study_date: String = ""
 var total_study_minutes: int = 0
@@ -39,7 +39,8 @@ func _ready() -> void:
 
 
 func _init_default_state() -> void:
-	coins = 999999 if INFINITE_COINS_TEST_MODE else 3
+	INFINITE_COINS_TEST_MODE = false
+	coins = 3
 	streak_days = 1
 	last_study_date = ""
 	total_study_minutes = 0
@@ -95,7 +96,12 @@ func load_game(custom_path: String = "") -> void:
 		return
 
 	var d: Dictionary = parsed as Dictionary
-	coins = 999999 if INFINITE_COINS_TEST_MODE else int(d.get("coins", 3))
+	INFINITE_COINS_TEST_MODE = bool(d.get("test_mode_unlocked", false))
+	var raw_coins: int = int(d.get("coins", 3))
+	if not INFINITE_COINS_TEST_MODE and raw_coins >= 999000:
+		coins = 3
+	else:
+		coins = max(0, raw_coins)
 	streak_days = int(d.get("streak_days", 1))
 	last_study_date = str(d.get("last_study_date", ""))
 	total_study_minutes = int(d.get("total_study_minutes", 0))
@@ -232,6 +238,7 @@ func load_game(custom_path: String = "") -> void:
 func save_game() -> void:
 	var data: Dictionary = {
 		"coins": coins,
+		"test_mode_unlocked": INFINITE_COINS_TEST_MODE,
 		"streak_days": streak_days,
 		"last_study_date": last_study_date,
 		"total_study_minutes": total_study_minutes,
@@ -262,10 +269,6 @@ func get_coins_display() -> String:
 
 
 func add_coins(amount: int) -> void:
-	if INFINITE_COINS_TEST_MODE:
-		coins = 999999
-		coins_changed.emit(coins)
-		return
 	coins = max(0, coins + amount)
 	save_game()
 	coins_changed.emit(coins)
@@ -273,7 +276,6 @@ func add_coins(amount: int) -> void:
 
 func spend_coins(amount: int) -> bool:
 	if INFINITE_COINS_TEST_MODE:
-		coins = 999999
 		coins_changed.emit(coins)
 		return true
 	if amount < 0 or coins < amount:
@@ -282,6 +284,26 @@ func spend_coins(amount: int) -> bool:
 	save_game()
 	coins_changed.emit(coins)
 	return true
+
+
+func redeem_coupon(code: String) -> Dictionary:
+	var clean: String = code.strip_edges().to_upper()
+	if clean == "FAEBE":
+		INFINITE_COINS_TEST_MODE = true
+		save_game()
+		coins_changed.emit(coins)
+		stats_changed.emit()
+		return {"ok": true, "msg": "Code FAEBE active! Infinite coins & 5s demo timer unlocked."}
+	return {"ok": false, "msg": "Invalid coupon code."}
+
+
+func disable_test_mode() -> void:
+	INFINITE_COINS_TEST_MODE = false
+	if coins >= 999000:
+		coins = 3
+	save_game()
+	coins_changed.emit(coins)
+	stats_changed.emit()
 
 
 func add_inventory(item_id: String, qty: int) -> void:
@@ -337,8 +359,6 @@ func buy_item_bundle(item_id: String) -> bool:
 		if coins < cost:
 			return false
 		coins -= cost
-	else:
-		coins = 999999
 	inventory[item_id] = get_inventory_count(item_id) + bundle
 	save_game()
 	coins_changed.emit(coins)
@@ -476,10 +496,7 @@ func record_study_session(minutes: int, reward_coins: int) -> void:
 	elif last_study_date != today:
 		streak_days += 1
 		last_study_date = today
-	if not INFINITE_COINS_TEST_MODE:
-		coins += max(0, reward_coins)
-	else:
-		coins = 999999
+	coins += max(0, reward_coins)
 	active_timer = {
 		"running": false,
 		"end_unix": 0.0,
