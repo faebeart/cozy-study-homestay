@@ -286,8 +286,8 @@ html, body {
 			</div>
 
 			<div class="info-card">
-				<div class="info-title">First time here or just updated?</div>
-				<div class="info-body">Loading can take a little moment while the 3D garden downloads (~34 MB). Future opens will be much faster!</div>
+				<div id="info-title" class="info-title">First time here or just updated?</div>
+				<div id="info-body" class="info-body">First load downloads the 3D engine (~33 MB) once — future updates only grab the changes (~2 MB)!</div>
 			</div>
 
 			<div id="status-notice"></div>
@@ -516,6 +516,8 @@ window.CozyNotify = (function () {
 	};
 }());
 
+const COZY_PCK_HASH = 'f7028a25c557';
+const COZY_WASM_HASH = 'ff9a6dd12862';
 const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":true,"fileSizes":{"index.pck":2220848,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
@@ -527,20 +529,44 @@ const engine = new Engine(GODOT_CONFIG);
 	const progressLabel = document.getElementById('progress-label');
 	const statusSubtitle = document.getElementById('status-subtitle');
 	const statusNotice = document.getElementById('status-notice');
+	const infoTitle = document.getElementById('info-title');
+	const infoBody = document.getElementById('info-body');
 
 	let initializing = true;
 	let statusMode = '';
 	let msgTimer = 0;
 	let downloadDone = false;
 
-	const messages = [
-		'Preparing your cozy cottage…',
-		'Waking up the neighborhood pets…',
-		'Planting the garden beds…',
-		'Warming up the lantern glow…',
-		'Sweeping the stone footpath…'
-	];
+	let prevPckHash = '';
+	try {
+		prevPckHash = window.localStorage.getItem('cozy_pck_hash') || '';
+	} catch (_e) {}
+	const isDeltaUpdate = Boolean(prevPckHash && prevPckHash !== COZY_PCK_HASH);
+	const isCachedLaunch = Boolean(prevPckHash && prevPckHash === COZY_PCK_HASH);
+
+	if (isDeltaUpdate) {
+		if (infoTitle) infoTitle.textContent = 'Updating your homestead…';
+		if (infoBody) infoBody.textContent = 'Only the new garden changes (~2 MB) are downloading — the 3D engine is already cached!';
+	} else if (isCachedLaunch) {
+		if (infoTitle) infoTitle.textContent = 'Welcome back!';
+		if (infoBody) infoBody.textContent = 'Loading from cache — ready in a moment!';
+	}
+
+	const messages = isDeltaUpdate
+		? [
+			'Updating your homestead…',
+			'Unpacking new cozy goodies…',
+			'Almost ready…'
+		]
+		: [
+			'Preparing your cozy cottage…',
+			'Waking up the neighborhood pets…',
+			'Planting the garden beds…',
+			'Warming up the lantern glow…',
+			'Sweeping the stone footpath…'
+		];
 	let msgIndex = 0;
+	if (statusSubtitle) statusSubtitle.textContent = messages[0];
 
 	msgTimer = window.setInterval(function () {
 		if (!initializing || downloadDone) {
@@ -549,6 +575,46 @@ const engine = new Engine(GODOT_CONFIG);
 		msgIndex = (msgIndex + 1) % messages.length;
 		statusSubtitle.textContent = messages[msgIndex];
 	}, 2600);
+
+	function prepareUpdateBeforeBoot() {
+		if (!('serviceWorker' in navigator)) {
+			return Promise.resolve();
+		}
+		try {
+			if (navigator.serviceWorker.getRegistration) {
+				navigator.serviceWorker.getRegistration().then(function (reg) {
+					if (reg && reg.update) {
+						reg.update().catch(function () {});
+					}
+				}).catch(function () {});
+			}
+		} catch (_e) {}
+
+		if (!isDeltaUpdate || !navigator.serviceWorker.controller) {
+			return Promise.resolve();
+		}
+		return new Promise(function (resolve) {
+			let settled = false;
+			function done() {
+				if (!settled) {
+					settled = true;
+					resolve();
+				}
+			}
+			const fallback = window.setTimeout(done, 350);
+			try {
+				const ch = new MessageChannel();
+				ch.port1.onmessage = function () {
+					window.clearTimeout(fallback);
+					done();
+				};
+				navigator.serviceWorker.controller.postMessage({ type: 'invalidate-pck' }, [ch.port2]);
+			} catch (_e) {
+				window.clearTimeout(fallback);
+				done();
+			}
+		});
+	}
 
 	function stopDecorAnimations() {
 		if (msgTimer) {
@@ -633,25 +699,30 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 	} else {
 		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					const pct = Math.max(0, Math.min(100, Math.round((current / total) * 100)));
-					const curMb = (current / (1024 * 1024)).toFixed(1);
-					const totMb = (total / (1024 * 1024)).toFixed(1);
-					progressFill.classList.remove('indeterminate');
-					progressFill.style.width = pct + '%';
-					progressLabel.textContent = pct + '% · ' + curMb + ' / ' + totMb + ' MB';
-					if (pct >= 100) {
-						downloadDone = true;
-						statusSubtitle.textContent = 'Starting your homestead…';
+		prepareUpdateBeforeBoot().then(function () {
+			return engine.startGame({
+				'onProgress': function (current, total) {
+					if (current > 0 && total > 0) {
+						const pct = Math.max(0, Math.min(100, Math.round((current / total) * 100)));
+						const curMb = (current / (1024 * 1024)).toFixed(1);
+						const totMb = (total / (1024 * 1024)).toFixed(1);
+						progressFill.classList.remove('indeterminate');
+						progressFill.style.width = pct + '%';
+						progressLabel.textContent = pct + '% · ' + curMb + ' / ' + totMb + ' MB';
+						if (pct >= 100) {
+							downloadDone = true;
+							statusSubtitle.textContent = 'Starting your homestead…';
+						}
+					} else {
+						progressFill.classList.add('indeterminate');
+						progressLabel.textContent = 'Loading…';
 					}
-				} else {
-					progressFill.classList.add('indeterminate');
-					progressLabel.textContent = 'Loading…';
-				}
-			},
+				},
+			});
 		}).then(() => {
+			try {
+				window.localStorage.setItem('cozy_pck_hash', COZY_PCK_HASH);
+			} catch (_e) {}
 			setStatusMode('hidden');
 		}, displayFailureNotice);
 	}

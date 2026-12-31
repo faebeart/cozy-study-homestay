@@ -1,166 +1,180 @@
-// This service worker is required to expose an exported Godot project as a
-// Progressive Web App. It provides an offline fallback page telling the user
-// that they need an Internet connection to run the project if desired.
-// Incrementing CACHE_VERSION will kick off the install event and force
-// previously cached resources to be updated from the network.
-/** @type {string} */
-const CACHE_VERSION = '1798708988|8131993';
-/** @type {string} */
-const CACHE_PREFIX = 'Cozy Study Homes-sw-cache-';
-const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
-/** @type {string} */
+// Smart Split-Cache Service Worker for Cozy Study Homestead
+// - ENGINE_CACHE keeps the large Godot runtime (index.wasm ~30.5 MB) across app updates.
+// - APP_CACHE updates only index.pck (~2.1 MB) and shell files, applying on the FIRST open!
+const WASM_HASH = 'ff9a6dd12862';
+const PCK_HASH = 'f7028a25c557';
+const ENGINE_PREFIX = 'cozy-engine-';
+const APP_PREFIX = 'cozy-app-';
+const LEGACY_PREFIX = 'Cozy Study Homes-sw-cache-';
+const ENGINE_CACHE = ENGINE_PREFIX + WASM_HASH;
+const APP_CACHE = APP_PREFIX + PCK_HASH;
 const OFFLINE_URL = 'index.offline.html';
-/** @type {boolean} */
-const ENSURE_CROSSORIGIN_ISOLATION_HEADERS = false;
-// Files that will be cached on load.
-/** @type {string[]} */
-const CACHED_FILES = ["index.html","index.js","index.offline.html","index.icon.png","index.apple-touch-icon.png","index.audio.worklet.js","index.audio.position.worklet.js"];
-// Files that we might not want the user to preload, and will only be cached on first load.
-/** @type {string[]} */
-const CACHEABLE_FILES = ["index.wasm","index.pck"];
-const FULL_CACHE = CACHED_FILES.concat(CACHEABLE_FILES);
+
+const SHELL_PRECACHE = [
+	'loading_scene.webp',
+	'notification_badge.png',
+	'index.icon.png',
+	'index.apple-touch-icon.png',
+	'index.offline.html',
+	'index.manifest.json'
+];
+
+const ENGINE_FILES = [
+	'index.wasm',
+	'index.js',
+	'index.audio.worklet.js',
+	'index.audio.position.worklet.js'
+];
+
+const APP_ASSET_FILES = [
+	'loading_scene.webp',
+	'notification_badge.png',
+	'index.icon.png',
+	'index.apple-touch-icon.png',
+	'index.offline.html',
+	'index.manifest.json'
+];
+
+let pckNeedsRefresh = false;
 
 self.addEventListener('install', (event) => {
-	event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(CACHED_FILES)));
+	event.waitUntil((async () => {
+		const cache = await caches.open(APP_CACHE);
+		await Promise.allSettled(SHELL_PRECACHE.map((url) => cache.add(url)));
+		await self.skipWaiting();
+	})());
 });
 
 self.addEventListener('activate', (event) => {
-	event.waitUntil(caches.keys().then(
-		function (keys) {
-			// Remove old caches.
-			return Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key)));
-		}
-	).then(function () {
-		// Enable navigation preload if available.
-		return ('navigationPreload' in self.registration) ? self.registration.navigationPreload.enable() : Promise.resolve();
-	}));
+	event.waitUntil((async () => {
+		const keys = await caches.keys();
+		await Promise.all(keys.filter((key) => {
+			if (key.startsWith(APP_PREFIX) && key !== APP_CACHE) return true;
+			if (key.startsWith(ENGINE_PREFIX) && key !== ENGINE_CACHE) return true;
+			if (key.startsWith(LEGACY_PREFIX)) return true;
+			return false;
+		}).map((key) => caches.delete(key)));
+		await self.clients.claim();
+	})());
 });
 
-/**
- * Ensures that the response has the correct COEP/COOP headers
- * @param {Response} response
- * @returns {Response}
- */
-function ensureCrossOriginIsolationHeaders(response) {
-	if (response.headers.get('Cross-Origin-Embedder-Policy') === 'require-corp'
-		&& response.headers.get('Cross-Origin-Opener-Policy') === 'same-origin') {
-		return response;
+function getFileName(urlStr) {
+	try {
+		const u = new URL(urlStr);
+		const parts = u.pathname.split('/');
+		return parts[parts.length - 1] || '';
+	} catch (_e) {
+		return '';
 	}
-
-	const crossOriginIsolatedHeaders = new Headers(response.headers);
-	crossOriginIsolatedHeaders.set('Cross-Origin-Embedder-Policy', 'require-corp');
-	crossOriginIsolatedHeaders.set('Cross-Origin-Opener-Policy', 'same-origin');
-	const newResponse = new Response(response.body, {
-		status: response.status,
-		statusText: response.statusText,
-		headers: crossOriginIsolatedHeaders,
-	});
-
-	return newResponse;
 }
 
-/**
- * Calls fetch and cache the result if it is cacheable
- * @param {FetchEvent} event
- * @param {Cache} cache
- * @param {boolean} isCacheable
- * @returns {Response}
- */
-async function fetchAndCache(event, cache, isCacheable) {
-	// Use the preloaded response, if it's there
-	/** @type { Response } */
-	let response = await event.preloadResponse;
-	if (response == null) {
-		// Or, go over network.
-		response = await self.fetch(event.request);
+async function fetchWithTimeout(request, opts, timeoutMs) {
+	const controller = new AbortController();
+	const tid = setTimeout(() => controller.abort(), timeoutMs);
+	try {
+		const reqOpts = Object.assign({}, opts, { signal: controller.signal });
+		return await fetch(request, reqOpts);
+	} finally {
+		clearTimeout(tid);
 	}
-
-	if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
-		response = ensureCrossOriginIsolationHeaders(response);
-	}
-
-	if (isCacheable) {
-		// And update the cache
-		cache.put(event.request, response.clone());
-	}
-
-	return response;
 }
 
-self.addEventListener(
-	'fetch',
-	/**
-	 * Triggered on fetch
-	 * @param {FetchEvent} event
-	 */
-	(event) => {
-		const isNavigate = event.request.mode === 'navigate';
-		const url = event.request.url || '';
-		const referrer = event.request.referrer || '';
-		const base = referrer.slice(0, referrer.lastIndexOf('/') + 1);
-		const local = url.startsWith(base) ? url.replace(base, '') : '';
-		const isCacheable = FULL_CACHE.some((v) => v === local) || (base === referrer && base.endsWith(CACHED_FILES[0]));
-		if (isNavigate || isCacheable) {
-			event.respondWith((async () => {
-				// Try to use cache first
-				const cache = await caches.open(CACHE_NAME);
-				if (isNavigate) {
-					// Check if we have full cache during HTML page request.
-					/** @type {Response[]} */
-					const fullCache = await Promise.all(FULL_CACHE.map((name) => cache.match(name)));
-					const missing = fullCache.some((v) => v === undefined);
-					if (missing) {
-						try {
-							// Try network if some cached file is missing (so we can display offline page in case).
-							const response = await fetchAndCache(event, cache, isCacheable);
-							return response;
-						} catch (e) {
-							// And return the hopefully always cached offline page in case of network failure.
-							console.error('Network error: ', e); // eslint-disable-line no-console
-							return caches.match(OFFLINE_URL);
-						}
-					}
-				}
-				let cached = await cache.match(event.request);
-				if (cached != null) {
-					if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
-						cached = ensureCrossOriginIsolationHeaders(cached);
-					}
-					return cached;
-				}
-				// Try network if don't have it in cache.
-				const response = await fetchAndCache(event, cache, isCacheable);
-				return response;
-			})());
-		} else if (ENSURE_CROSSORIGIN_ISOLATION_HEADERS) {
-			event.respondWith((async () => {
-				let response = await fetch(event.request);
-				response = ensureCrossOriginIsolationHeaders(response);
-				return response;
-			})());
+async function networkFirstHtml(event) {
+	const cache = await caches.open(APP_CACHE);
+	try {
+		const res = await fetchWithTimeout(event.request.url, { cache: 'no-cache' }, 2500);
+		if (res && res.ok) {
+			cache.put('index.html', res.clone());
+			return res;
 		}
-	}
-);
+	} catch (_e) {}
+	const cached = (await cache.match('index.html')) || (await cache.match(event.request));
+	if (cached) return cached;
+	const offline = await cache.match(OFFLINE_URL);
+	return offline || fetch(event.request);
+}
 
-self.addEventListener('message', (event) => {
-	// No cross origin
-	if (event.origin !== self.origin) {
+async function cacheFirst(cacheName, request) {
+	const cache = await caches.open(cacheName);
+	const cached = await cache.match(request);
+	if (cached) return cached;
+	const res = await fetch(request);
+	if (res && res.ok) {
+		cache.put(request, res.clone());
+	}
+	return res;
+}
+
+async function handlePckFetch(event) {
+	const cache = await caches.open(APP_CACHE);
+	if (!pckNeedsRefresh) {
+		const cached = await cache.match('index.pck');
+		if (cached) return cached;
+	}
+	try {
+		const res = await fetch(event.request.url, { cache: 'no-cache' });
+		if (res && res.ok) {
+			pckNeedsRefresh = false;
+			cache.put('index.pck', res.clone());
+			return res;
+		}
+	} catch (_e) {
+		const fallback = await cache.match('index.pck');
+		if (fallback) return fallback;
+		throw _e;
+	}
+	return fetch(event.request);
+}
+
+self.addEventListener('fetch', (event) => {
+	if (event.request.method !== 'GET') return;
+	const isNavigate = event.request.mode === 'navigate';
+	const file = getFileName(event.request.url);
+
+	if (isNavigate || file === '' || file === 'index.html') {
+		event.respondWith(networkFirstHtml(event));
 		return;
 	}
-	const id = event.source.id || '';
-	const msg = event.data || '';
-	// Ensure it's one of our clients.
-	self.clients.get(id).then(function (client) {
-		if (!client) {
-			return; // Not a valid client.
-		}
-		if (msg === 'claim') {
-			self.skipWaiting().then(() => self.clients.claim());
-		} else if (msg === 'clear') {
-			caches.delete(CACHE_NAME);
-		} else if (msg === 'update') {
-			self.skipWaiting().then(() => self.clients.claim()).then(() => self.clients.matchAll()).then((all) => all.forEach((c) => c.navigate(c.url)));
-		}
-	});
+	if (ENGINE_FILES.includes(file)) {
+		event.respondWith(cacheFirst(ENGINE_CACHE, file));
+		return;
+	}
+	if (file === 'index.pck') {
+		event.respondWith(handlePckFetch(event));
+		return;
+	}
+	if (APP_ASSET_FILES.includes(file)) {
+		event.respondWith(cacheFirst(APP_CACHE, file));
+		return;
+	}
 });
 
+self.addEventListener('message', (event) => {
+	const data = event.data;
+	if (data && typeof data === 'object' && data.type === 'invalidate-pck') {
+		pckNeedsRefresh = true;
+		event.waitUntil((async () => {
+			const keys = await caches.keys();
+			await Promise.all(keys.filter((k) => k.startsWith(APP_PREFIX)).map(async (k) => {
+				const c = await caches.open(k);
+				await c.delete('index.pck');
+			}));
+			if (event.ports && event.ports[0]) {
+				event.ports[0].postMessage({ ok: true });
+			}
+		})());
+		return;
+	}
+	if (event.origin && event.origin !== self.origin) {
+		return;
+	}
+	const msg = data || '';
+	if (msg === 'claim') {
+		self.skipWaiting().then(() => self.clients.claim());
+	} else if (msg === 'clear') {
+		caches.delete(APP_CACHE);
+		caches.delete(ENGINE_CACHE);
+	} else if (msg === 'update') {
+		self.skipWaiting().then(() => self.clients.claim()).then(() => self.clients.matchAll()).then((all) => all.forEach((c) => c.navigate(c.url)));
+	}
+});
