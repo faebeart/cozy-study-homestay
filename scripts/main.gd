@@ -847,6 +847,8 @@ func _on_timer_completed(reward_coins: int, mins: int) -> void:
 
 
 func _on_celebration_collected() -> void:
+	if _timer != null:
+		_timer.clear_web_notification_title()
 	SaveManager.clear_pending_celebration()
 	_refresh_hud_stats()
 	if _start_screen != null:

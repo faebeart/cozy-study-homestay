@@ -31,6 +31,8 @@ func restore_from_save() -> void:
 		_reward_coins = max(0, int(td.get("reward_coins", 0)))
 		_last_emitted_sec = -1
 		_check_progress()
+		if _running and SaveManager.notify_enabled:
+			_web_schedule_notification()
 
 
 func _process(_delta: float) -> void:
@@ -47,6 +49,8 @@ func start_session(duration_sec: int, reward_coins: int) -> void:
 	_end_unix = Time.get_unix_time_from_system() + float(duration_sec)
 	_last_emitted_sec = duration_sec
 	SaveManager.set_active_timer(true, _end_unix, _duration_sec, _reward_coins)
+	if SaveManager.notify_enabled:
+		_web_schedule_notification()
 	session_started.emit(_duration_sec, _reward_coins)
 	tick.emit(_duration_sec, _duration_sec)
 
@@ -60,6 +64,7 @@ func cancel_session() -> void:
 	_reward_coins = 0
 	_last_emitted_sec = -1
 	SaveManager.set_active_timer(false, 0.0, 0, 0)
+	_web_cancel_notification()
 	session_cancelled.emit()
 
 
@@ -100,11 +105,49 @@ func _check_progress() -> void:
 		_reward_coins = 0
 		_last_emitted_sec = -1
 		SaveManager.record_study_session(mins, reward)
+		if SaveManager.notify_enabled:
+			_web_fire_notification(mins, reward)
 		session_completed.emit(reward, mins)
 		return
 	if rem != _last_emitted_sec:
 		_last_emitted_sec = rem
 		tick.emit(rem, _duration_sec)
+
+
+static func request_web_notification_permission() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.CozyNotify && window.CozyNotify.requestPermission()")
+
+
+static func get_web_notification_status() -> String:
+	if not OS.has_feature("web"):
+		return "desktop"
+	var res: Variant = JavaScriptBridge.eval("window.CozyNotify ? window.CozyNotify.getStatus() : 'unsupported'")
+	return str(res) if res != null else "unsupported"
+
+
+static func clear_web_notification_title() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.CozyNotify && window.CozyNotify.clearTitle()")
+
+
+func _web_schedule_notification() -> void:
+	if not OS.has_feature("web"):
+		return
+	var mins: int = max(1, int(round(float(_duration_sec) / 60.0)))
+	JavaScriptBridge.eval("window.CozyNotify && window.CozyNotify.schedule(%f, %d, %d)" % [_end_unix, mins, _reward_coins])
+
+
+func _web_fire_notification(mins: int, reward: int) -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("window.CozyNotify && window.CozyNotify.fireNow(%d, %d)" % [mins, reward])
+
+
+func _web_cancel_notification() -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("window.CozyNotify && window.CozyNotify.cancel()")
 
 
 static func format_time(sec: int) -> String:

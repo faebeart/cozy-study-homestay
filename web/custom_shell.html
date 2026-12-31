@@ -344,6 +344,175 @@ window.getCozySafeAreaInsets = function () {
 	window.addEventListener('keydown', unlockCozyAudio, { once: true, passive: true });
 }());
 
+// Timer completion notification engine (iOS standalone PWA + desktop/Android fallback)
+window.CozyNotify = (function () {
+	var DEFAULT_TITLE = 'Cozy Study Homestead';
+	var timerId = 0;
+	var titleInterval = 0;
+	var endMs = 0;
+	var firedForEndMs = 0;
+	var lastMins = 0;
+	var lastReward = 0;
+	var pendingPrompt = false;
+
+	function fmtSec(sec) {
+		var s = Math.max(0, Math.ceil(sec));
+		if (s >= 3600) {
+			var h = Math.floor(s / 3600);
+			var rm = Math.floor((s % 3600) / 60);
+			var rs = s % 60;
+			return h + ':' + String(rm).padStart(2, '0') + ':' + String(rs).padStart(2, '0');
+		}
+		var m = Math.floor(s / 60);
+		var r = s % 60;
+		return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+	}
+
+	function clearTimers() {
+		if (timerId) {
+			window.clearTimeout(timerId);
+			timerId = 0;
+		}
+		if (titleInterval) {
+			window.clearInterval(titleInterval);
+			titleInterval = 0;
+		}
+	}
+
+	function triggerNativePrompt() {
+		pendingPrompt = false;
+		try {
+			if ('Notification' in window && Notification.permission === 'default') {
+				var res = Notification.requestPermission();
+				if (res && typeof res.catch === 'function') {
+					res.catch(function () {});
+				}
+			}
+		} catch (_e) {}
+	}
+
+	window.addEventListener('touchend', function () {
+		if (pendingPrompt) {
+			triggerNativePrompt();
+		}
+	}, { passive: true });
+	window.addEventListener('pointerup', function () {
+		if (pendingPrompt) {
+			triggerNativePrompt();
+		}
+	}, { passive: true });
+
+	function showOsNotification(mins, rewardCoins) {
+		var title = 'Study Session Complete!';
+		var coinWord = rewardCoins === 1 ? 'Coin' : 'Coins';
+		var body = rewardCoins > 0
+			? ('You focused for ' + mins + ' min and earned +' + rewardCoins + ' ' + coinWord + '! Tap to collect.')
+			: ('Great ' + mins + '-min warm-up session! Tap to return to your homestead.');
+
+		try {
+			if (navigator.vibrate) {
+				navigator.vibrate([180, 80, 220]);
+			}
+		} catch (_e) {}
+
+		if (!('Notification' in window) || Notification.permission !== 'granted') {
+			return;
+		}
+		var opts = {
+			body: body,
+			icon: 'index.180x180.png',
+			badge: 'index.144x144.png',
+			tag: 'cozy-study-timer',
+			renotify: true,
+			vibrate: [180, 80, 220]
+		};
+		try {
+			if ('serviceWorker' in navigator && navigator.serviceWorker.ready) {
+				navigator.serviceWorker.ready.then(function (reg) {
+					if (reg && reg.showNotification) {
+						return reg.showNotification(title, opts);
+					}
+					new Notification(title, opts);
+				}).catch(function () {
+					try { new Notification(title, opts); } catch (_e2) {}
+				});
+			} else {
+				new Notification(title, opts);
+			}
+		} catch (_e) {}
+	}
+
+	function fireNow(mins, rewardCoins) {
+		var key = endMs || -1;
+		if (firedForEndMs !== 0 && firedForEndMs === key) {
+			return;
+		}
+		firedForEndMs = key;
+		clearTimers();
+		document.title = 'Study Complete! · ' + DEFAULT_TITLE;
+		showOsNotification(mins || lastMins, (rewardCoins !== undefined && rewardCoins !== null) ? rewardCoins : lastReward);
+	}
+
+	function checkDue() {
+		if (!endMs) {
+			return;
+		}
+		var remSec = (endMs - Date.now()) / 1000;
+		if (remSec <= 0) {
+			fireNow(lastMins, lastReward);
+		} else {
+			document.title = '⏳ ' + fmtSec(remSec) + ' · ' + DEFAULT_TITLE;
+		}
+	}
+
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'visible' && endMs) {
+			checkDue();
+		}
+	});
+
+	return {
+		getStatus: function () {
+			if (!('Notification' in window)) {
+				return 'unsupported';
+			}
+			return Notification.permission || 'default';
+		},
+		requestPermission: function () {
+			if (!('Notification' in window) || Notification.permission !== 'default') {
+				return;
+			}
+			pendingPrompt = true;
+			triggerNativePrompt();
+		},
+		schedule: function (endUnixSec, mins, rewardCoins) {
+			clearTimers();
+			endMs = Math.round(endUnixSec * 1000);
+			firedForEndMs = 0;
+			lastMins = Math.max(1, Math.round(mins || 1));
+			lastReward = Math.max(0, Math.round(rewardCoins || 0));
+			checkDue();
+			var delayMs = Math.max(0, endMs - Date.now());
+			timerId = window.setTimeout(function () {
+				fireNow(lastMins, lastReward);
+			}, delayMs);
+			titleInterval = window.setInterval(checkDue, 1000);
+		},
+		fireNow: fireNow,
+		cancel: function () {
+			clearTimers();
+			endMs = 0;
+			firedForEndMs = 0;
+			document.title = DEFAULT_TITLE;
+		},
+		clearTitle: function () {
+			clearTimers();
+			endMs = 0;
+			document.title = DEFAULT_TITLE;
+		}
+	};
+}());
+
 const GODOT_CONFIG = $GODOT_CONFIG;
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
 const engine = new Engine(GODOT_CONFIG);

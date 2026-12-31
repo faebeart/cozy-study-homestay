@@ -38,6 +38,7 @@ var _reward_lbl: Label = null
 var _reward_icon: TextureRect = null
 var _start_btn: Button = null
 var _demo_row: HBoxContainer = null
+var _notify_btn: Button = null
 var _amb_buttons: Dictionary = {}
 
 
@@ -46,8 +47,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
-	SaveManager.audio_settings_changed.connect(_refresh_ambience_buttons)
-	_refresh_ambience_buttons()
+	SaveManager.audio_settings_changed.connect(_refresh_audio_and_notify_buttons)
+	_refresh_audio_and_notify_buttons()
 	_update_wheel_visuals()
 	_update_reward_preview()
 
@@ -211,6 +212,14 @@ func _build_ui() -> void:
 		amb_row.add_child(abtn)
 		_amb_buttons[mode_id] = abtn
 
+	# Alert / Notification toggle
+	_notify_btn = Button.new()
+	_notify_btn.text = "Alert when done: ON"
+	_notify_btn.custom_minimum_size = Vector2(0, 34)
+	CozyUITheme.set_button_icon(_notify_btn, "bell", 16)
+	_notify_btn.pressed.connect(_on_notify_toggle_pressed)
+	vbox.add_child(_notify_btn)
+
 	# Big Start Studying button
 	_start_btn = Button.new()
 	_start_btn.text = "Start Studying"
@@ -218,6 +227,8 @@ func _build_ui() -> void:
 	CozyUITheme.style_button(_start_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 17, 16, 10)
 	CozyUITheme.set_button_icon(_start_btn, "play", 18)
 	_start_btn.pressed.connect(func() -> void:
+		if SaveManager.notify_enabled:
+			FocusTimerScript.request_web_notification_permission()
 		var mins: int = clampi(_selected_minutes, MIN_MINUTES, MAX_MINUTES)
 		var reward: int = FocusTimerScript.calculate_reward_coins(mins)
 		visible = false
@@ -236,6 +247,8 @@ func _build_ui() -> void:
 	CozyUITheme.style_button(demo_btn, Color.TRANSPARENT, Color(0.95, 0.85, 0.55, 0.25), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 12, 12, 4)
 	CozyUITheme.set_button_icon(demo_btn, "star", 14)
 	demo_btn.pressed.connect(func() -> void:
+		if SaveManager.notify_enabled:
+			FocusTimerScript.request_web_notification_permission()
 		visible = false
 		start_requested.emit(5, 1)
 	)
@@ -251,7 +264,7 @@ func open_picker(initial_minutes: int = 20) -> void:
 	_scroll_vel = 0.0
 	if _demo_row != null:
 		_demo_row.visible = SaveManager.INFINITE_COINS_TEST_MODE
-	_refresh_ambience_buttons()
+	_refresh_audio_and_notify_buttons()
 	visible = true
 	_update_wheel_visuals()
 	_update_reward_preview()
@@ -286,6 +299,35 @@ func _on_ambience_chip_pressed(mode_id: String) -> void:
 	SaveManager.set_ambience_mode(mode_id)
 	_refresh_ambience_buttons()
 	SoundManager.play_ui_tap()
+
+
+func _refresh_audio_and_notify_buttons() -> void:
+	_refresh_ambience_buttons()
+	_refresh_notify_button()
+
+
+func _on_notify_toggle_pressed() -> void:
+	var new_val: bool = not SaveManager.notify_enabled
+	SaveManager.set_notify_enabled(new_val)
+	if new_val:
+		FocusTimerScript.request_web_notification_permission()
+	SoundManager.play_ui_tap()
+	_refresh_notify_button()
+
+
+func _refresh_notify_button() -> void:
+	if _notify_btn == null:
+		return
+	var status: String = FocusTimerScript.get_web_notification_status()
+	if status == "denied":
+		_notify_btn.text = "Notifications blocked in browser"
+		CozyUITheme.style_button(_notify_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_DANGER, Color("#C9A29D"), 11, 12, 10, 4)
+	elif SaveManager.notify_enabled:
+		_notify_btn.text = "Alert when done: ON"
+		CozyUITheme.style_button(_notify_btn, Color("#FFF3CC"), Color("#FFEAA6"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 10, 4)
+	else:
+		_notify_btn.text = "Alert when done: OFF"
+		CozyUITheme.style_button(_notify_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_MUTED, Color("#D8C1A0"), 11, 12, 10, 4)
 
 
 func _refresh_ambience_buttons() -> void:

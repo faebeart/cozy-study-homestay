@@ -23,6 +23,7 @@ var highest_house_level: int = 1
 var is_night: bool = false
 var sound_enabled: bool = true
 var ambience_mode: String = "nature" # "nature", "rain", "fireplace", "off"
+var notify_enabled: bool = true
 var next_uid: int = 2
 var active_timer: Dictionary = {
 	"running": false,
@@ -54,6 +55,7 @@ func _init_default_state() -> void:
 	is_night = false
 	sound_enabled = true
 	ambience_mode = "nature"
+	notify_enabled = true
 	placed_objects = [
 		{
 			"uid": 1,
@@ -118,6 +120,7 @@ func load_game(custom_path: String = "") -> void:
 		ambience_mode = raw_amb
 	else:
 		ambience_mode = "nature"
+	notify_enabled = bool(d.get("notify_enabled", true))
 	next_uid = int(d.get("next_uid", 2))
 
 	inventory = {}
@@ -261,6 +264,7 @@ func save_game() -> void:
 		"is_night": is_night,
 		"sound_enabled": sound_enabled,
 		"ambience_mode": ambience_mode,
+		"notify_enabled": notify_enabled,
 		"next_uid": next_uid,
 		"active_timer": active_timer,
 		"pending_celebration": pending_celebration,
@@ -558,6 +562,14 @@ func set_ambience_mode(mode: String) -> void:
 	if ambience_mode == clean:
 		return
 	ambience_mode = clean
+	save_game()
+	audio_settings_changed.emit()
+
+
+func set_notify_enabled(enabled: bool) -> void:
+	if notify_enabled == enabled:
+		return
+	notify_enabled = enabled
 	save_game()
 	audio_settings_changed.emit()
 
