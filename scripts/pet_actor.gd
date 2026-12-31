@@ -48,6 +48,7 @@ var _phase: float = 0.0
 var _house_door_info: Dictionary = {}
 var _house_tween: Tween = null
 var _in_house_nod_timer: float = 0.0
+var _house_cooldown: float = 0.0
 
 
 func setup(p_pet_id: String, p_world: Node3D, spawn_pos: Vector3, p_level: int = 1, p_host_uid: int = -1) -> void:
@@ -71,6 +72,7 @@ func setup(p_pet_id: String, p_world: Node3D, spawn_pos: Vector3, p_level: int =
 	else:
 		_walk_speed = 1.12
 	_phase = randf() * TAU
+	_house_cooldown = randf_range(18.0, 32.0)
 	position = spawn_pos
 
 	var lvl_info: Dictionary = ItemCatalog.get_pet_level_info(pet_id, pet_level)
@@ -253,6 +255,7 @@ func exit_dog_house_immediate() -> void:
 	if current_state == State.IN_HOUSE or current_state == State.GO_TO_HOUSE:
 		current_state = State.IDLE
 		_state_timer = 1.5
+		_house_cooldown = randf_range(45.0, 75.0)
 		_waypoints.clear()
 
 
@@ -265,6 +268,7 @@ func _enter_dog_house() -> void:
 		_house_tween.kill()
 	current_state = State.IN_HOUSE
 	_state_timer = randf_range(6.5, 11.5)
+	_house_cooldown = randf_range(45.0, 75.0)
 	_waypoints.clear()
 	_set_house_hidden_parts(true)
 	var target_pos: Vector3 = _house_door_info["peek_pos"] as Vector3
@@ -293,6 +297,7 @@ func _leave_dog_house() -> void:
 	var exit_pos: Vector3 = info["entry_pos"] as Vector3
 	current_state = State.IDLE
 	_state_timer = 1.0
+	_house_cooldown = randf_range(45.0, 75.0)
 	_in_house_nod_timer = 0.0
 	_house_tween = create_tween().set_parallel(true)
 	_house_tween.tween_property(self, "position", exit_pos, 0.36).set_ease(Tween.EASE_OUT)
@@ -344,6 +349,8 @@ func _process(delta: float) -> void:
 	_head_look_timer -= delta
 	if _hop_timer > 0.0:
 		_hop_timer = max(0.0, _hop_timer - delta)
+	if _house_cooldown > 0.0 and current_state != State.IN_HOUSE and current_state != State.GO_TO_HOUSE:
+		_house_cooldown = maxf(0.0, _house_cooldown - delta)
 
 	if _celebrate_timer > 0.0:
 		_celebrate_timer = max(0.0, _celebrate_timer - delta)
@@ -470,7 +477,7 @@ func _pick_next_state(initial: bool) -> void:
 			current_state = State.LAY_DOWN
 	else:
 		# Dogs occasionally head back into their doghouse to peek out!
-		if pet_kind == "dog" and host_uid >= 0 and not stay_put and roll < 0.30 and world_ref != null and world_ref.has_method("get_dog_house_door_info"):
+		if pet_kind == "dog" and host_uid >= 0 and not stay_put and _house_cooldown <= 0.0 and roll < 0.20 and world_ref != null and world_ref.has_method("get_dog_house_door_info"):
 			var dinfo: Dictionary = world_ref.get_dog_house_door_info(host_uid)
 			if bool(dinfo.get("ok", false)):
 				_house_door_info = dinfo
