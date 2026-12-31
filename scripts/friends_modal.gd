@@ -11,6 +11,7 @@ var _sync_lbl: Label = null
 var _add_input: LineEdit = null
 var _add_status_lbl: Label = null
 var _list_box: VBoxContainer = null
+var _qr_poll_timer: Timer = null
 
 
 func _ready() -> void:
@@ -18,6 +19,11 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build_ui()
+	_qr_poll_timer = Timer.new()
+	_qr_poll_timer.wait_time = 0.2
+	_qr_poll_timer.one_shot = false
+	add_child(_qr_poll_timer)
+	_qr_poll_timer.timeout.connect(_on_qr_poll_tick)
 	SaveManager.friends_changed.connect(_refresh_all)
 	CloudSync.sync_completed.connect(_on_sync_completed)
 	CloudSync.friends_refreshed.connect(_on_friends_refreshed)
@@ -111,10 +117,18 @@ func _build_ui() -> void:
 
 	var copy_btn: Button = Button.new()
 	copy_btn.text = "Copy"
-	copy_btn.custom_minimum_size = Vector2(68, 30)
-	CozyUITheme.style_button(copy_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 10, 12, 10, 3)
+	copy_btn.custom_minimum_size = Vector2(62, 30)
+	CozyUITheme.style_button(copy_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 10, 12, 8, 3)
 	copy_btn.pressed.connect(_on_copy_code_pressed)
 	code_row.add_child(copy_btn)
+
+	var qr_btn: Button = Button.new()
+	qr_btn.text = "QR"
+	qr_btn.custom_minimum_size = Vector2(58, 30)
+	CozyUITheme.style_button(qr_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.10), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 10, 12, 8, 3)
+	CozyUITheme.set_button_icon(qr_btn, "qr", 14)
+	qr_btn.pressed.connect(_on_show_qr_pressed)
+	code_row.add_child(qr_btn)
 
 	var tag_row: HBoxContainer = HBoxContainer.new()
 	tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -152,6 +166,15 @@ func _build_ui() -> void:
 	_add_input.add_theme_font_size_override("font_size", 14)
 	_add_input.text_submitted.connect(func(_t: String) -> void: _on_add_friend_pressed())
 	add_row.add_child(_add_input)
+
+	var scan_btn: Button = Button.new()
+	scan_btn.text = ""
+	scan_btn.tooltip_text = "Scan QR Code"
+	scan_btn.custom_minimum_size = Vector2(40, 38)
+	CozyUITheme.style_button(scan_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 14, 6, 4)
+	CozyUITheme.set_button_icon(scan_btn, "camera", 19)
+	scan_btn.pressed.connect(_on_scan_qr_pressed)
+	add_row.add_child(scan_btn)
 
 	var add_btn: Button = Button.new()
 	add_btn.text = "Add"
@@ -220,6 +243,8 @@ func open_modal() -> void:
 
 
 func close_modal() -> void:
+	if _qr_poll_timer != null:
+		_qr_poll_timer.stop()
 	if visible:
 		SoundManager.play_ui_close()
 	visible = false
@@ -335,6 +360,53 @@ func _on_copy_code_pressed() -> void:
 	SoundManager.play_coin_ping(1.08)
 	if _sync_lbl != null:
 		_sync_lbl.text = "Copied %s!" % code
+
+
+func _on_show_qr_pressed() -> void:
+	SoundManager.play_ui_tap()
+	var code: String = SaveManager.friend_code
+	var nm: String = SaveManager.display_name.strip_edges()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.CozyQR && window.CozyQR.showMyQr(%s, %s)" % [JSON.stringify(code), JSON.stringify(nm)])
+	else:
+		DisplayServer.clipboard_set("https://faebeart.github.io/cozy-study-homestay/?add=" + code)
+		if _sync_lbl != null:
+			_sync_lbl.text = "Invite link copied! (QR opens on phone)"
+
+
+func _on_scan_qr_pressed() -> void:
+	SoundManager.play_ui_tap()
+	if OS.has_feature("web"):
+		if _add_status_lbl != null:
+			_add_status_lbl.text = "Opening camera scanner…"
+			_add_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+			_add_status_lbl.visible = true
+		JavaScriptBridge.eval("window.CozyQR && window.CozyQR.openScanner()")
+		if _qr_poll_timer != null:
+			_qr_poll_timer.start()
+	else:
+		if _add_status_lbl != null:
+			_add_status_lbl.text = "Camera QR scan works on phone/Web."
+			_add_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+			_add_status_lbl.visible = true
+
+
+func _on_qr_poll_tick() -> void:
+	if not OS.has_feature("web"):
+		if _qr_poll_timer != null:
+			_qr_poll_timer.stop()
+		return
+	var scanned: String = str(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.consumePendingCode() : ''"))
+	if not scanned.is_empty():
+		if _qr_poll_timer != null:
+			_qr_poll_timer.stop()
+		if _add_input != null:
+			_add_input.text = scanned
+		_on_add_friend_pressed()
+		return
+	var is_open: bool = bool(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.isOpen() : false"))
+	if not is_open and _qr_poll_timer != null:
+		_qr_poll_timer.stop()
 
 
 func _on_add_friend_pressed() -> void:

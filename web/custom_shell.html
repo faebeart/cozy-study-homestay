@@ -251,6 +251,197 @@ html, body {
 	box-shadow: 0 4px 14px rgba(74, 50, 34, 0.18);
 	z-index: 10;
 }
+
+/* Cozy QR Show / Camera Scan overlay */
+#qr-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 250;
+	display: none;
+	align-items: center;
+	justify-content: center;
+	padding: calc(18px + env(safe-area-inset-top, 0px)) 16px calc(20px + env(safe-area-inset-bottom, 0px));
+	box-sizing: border-box;
+	background: rgba(36, 25, 16, 0.62);
+	backdrop-filter: blur(4px);
+	-webkit-backdrop-filter: blur(4px);
+	touch-action: manipulation;
+}
+
+#qr-overlay.open {
+	display: flex;
+}
+
+.qr-card {
+	width: min(340px, 92vw);
+	max-height: calc(100vh - 48px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+	overflow-y: auto;
+	background: #FFF8EB;
+	border: 3px solid #B07D52;
+	border-radius: 26px;
+	padding: 18px;
+	box-sizing: border-box;
+	box-shadow: 0 14px 36px rgba(38, 24, 12, 0.34);
+	color: #4A3222;
+	display: none;
+	flex-direction: column;
+	align-items: center;
+	gap: 12px;
+	text-align: center;
+}
+
+.qr-card.active {
+	display: flex;
+}
+
+.qr-header {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.qr-title {
+	margin: 0;
+	font-size: 19px;
+	font-weight: 800;
+	color: #4A3222;
+	text-align: left;
+	flex: 1;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.qr-canvas-frame {
+	background: #FFFFFF;
+	border: 2.5px solid #D8C1A0;
+	border-radius: 20px;
+	padding: 10px;
+	box-shadow: 0 4px 12px rgba(74, 50, 34, 0.10);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+#qr-canvas {
+	width: 224px;
+	height: 224px;
+	display: block;
+	image-rendering: pixelated;
+}
+
+.qr-code-badge {
+	background: #FFF2CC;
+	border: 2px solid #C99626;
+	border-radius: 14px;
+	padding: 6px 18px;
+	font-size: 20px;
+	font-weight: 800;
+	letter-spacing: 0.14em;
+	color: #4A3222;
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+.qr-hint {
+	margin: -2px 0 0;
+	font-size: 12.5px;
+	line-height: 1.35;
+	font-weight: 600;
+	color: #7E614B;
+}
+
+#qr-video-wrap {
+	position: relative;
+	width: min(286px, 80vw);
+	aspect-ratio: 1 / 1;
+	border-radius: 20px;
+	overflow: hidden;
+	background: #231910;
+	border: 3px solid #B07D52;
+	box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.35);
+}
+
+#qr-video {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+	display: block;
+}
+
+.qr-reticle {
+	position: absolute;
+	inset: 14%;
+	border-radius: 16px;
+	pointer-events: none;
+	box-shadow: 0 0 0 999px rgba(20, 14, 10, 0.24);
+	border: 3px solid rgba(255, 248, 235, 0.88);
+	transition: border-color 0.18s ease, transform 0.18s ease;
+}
+
+#qr-video-wrap.found .qr-reticle {
+	border-color: #6EE05E;
+	transform: scale(0.95);
+}
+
+#qr-scan-status {
+	font-size: 13px;
+	font-weight: 700;
+	color: #5C402D;
+	min-height: 18px;
+}
+
+.qr-btn-row {
+	width: 100%;
+	display: flex;
+	gap: 8px;
+}
+
+.qr-btn {
+	flex: 1;
+	appearance: none;
+	-webkit-appearance: none;
+	border: 2px solid #B07D52;
+	border-radius: 14px;
+	padding: 10px 12px;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 800;
+	cursor: pointer;
+	background: #F5E8D0;
+	color: #4A3222;
+	touch-action: manipulation;
+}
+
+.qr-btn:active {
+	transform: scale(0.97);
+}
+
+.qr-btn.primary {
+	background: #5E9E56;
+	border-color: #407339;
+	color: #FFFFFF;
+}
+
+.qr-btn.accent {
+	background: #D96B43;
+	border-color: #A84B28;
+	color: #FFFFFF;
+}
+
+.qr-btn.icon-close {
+	flex: 0 0 auto;
+	width: 34px;
+	height: 34px;
+	padding: 0;
+	border-radius: 17px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 16px;
+}
 		</style>
 	</head>
 	<body>
@@ -290,6 +481,44 @@ html, body {
 			<div id="status-notice"></div>
 		</div>
 
+		<div id="qr-overlay" role="dialog" aria-modal="true" aria-label="Friend QR Code">
+			<div id="qr-show-panel" class="qr-card">
+				<div class="qr-header">
+					<h2 id="qr-show-title" class="qr-title">My Homestead</h2>
+					<button id="qr-show-close" class="qr-btn icon-close" type="button" aria-label="Close">✕</button>
+				</div>
+				<div class="qr-canvas-frame">
+					<canvas id="qr-canvas" width="480" height="480"></canvas>
+				</div>
+				<div id="qr-code-text" class="qr-code-badge">------</div>
+				<div id="qr-show-hint" class="qr-hint">Scan with the in-app scanner or your phone's camera app!</div>
+				<div class="qr-btn-row">
+					<button id="qr-share-btn" class="qr-btn accent" type="button">Share Link</button>
+					<button id="qr-done-btn" class="qr-btn primary" type="button">Done</button>
+				</div>
+			</div>
+
+			<div id="qr-scan-panel" class="qr-card">
+				<div class="qr-header">
+					<h2 class="qr-title">Scan Friend QR</h2>
+					<button id="qr-scan-close" class="qr-btn icon-close" type="button" aria-label="Close">✕</button>
+				</div>
+				<div id="qr-video-wrap">
+					<video id="qr-video" playsinline webkit-playsinline muted autoplay></video>
+					<div class="qr-reticle"></div>
+				</div>
+				<div id="qr-scan-status">Opening camera…</div>
+				<input id="qr-file-input" type="file" accept="image/*" capture="environment" style="display:none">
+				<div class="qr-btn-row">
+					<button id="qr-retry-btn" class="qr-btn accent" type="button" style="display:none">Retry Camera</button>
+					<button id="qr-photo-btn" class="qr-btn" type="button">Scan Photo</button>
+					<button id="qr-cancel-btn" class="qr-btn primary" type="button">Cancel</button>
+				</div>
+			</div>
+		</div>
+
+		<script defer src="qrcode.min.js"></script>
+		<script defer src="jsQR.min.js"></script>
 		<script src="$GODOT_URL"></script>
 		<script>
 window.getCozySafeAreaInsets = function () {
@@ -509,6 +738,427 @@ window.CozyNotify = (function () {
 			clearTimers();
 			endMs = 0;
 			document.title = DEFAULT_TITLE;
+		}
+	};
+}());
+
+// Friend QR Code generator, live camera scanner & ?add=CODE invite link handler
+window.CozyQR = (function () {
+	var APP_INVITE_BASE = 'https://faebeart.github.io/cozy-study-homestay/?add=';
+	var overlay = document.getElementById('qr-overlay');
+	var showPanel = document.getElementById('qr-show-panel');
+	var scanPanel = document.getElementById('qr-scan-panel');
+	var showTitle = document.getElementById('qr-show-title');
+	var showHint = document.getElementById('qr-show-hint');
+	var qrCanvas = document.getElementById('qr-canvas');
+	var codeText = document.getElementById('qr-code-text');
+	var videoWrap = document.getElementById('qr-video-wrap');
+	var video = document.getElementById('qr-video');
+	var scanStatus = document.getElementById('qr-scan-status');
+	var retryBtn = document.getElementById('qr-retry-btn');
+	var fileInput = document.getElementById('qr-file-input');
+
+	var pendingCode = '';
+	var currentShareUrl = '';
+	var currentShareName = '';
+	var mediaStream = null;
+	var rafId = 0;
+	var lastScanMs = 0;
+	var scanToggle = 0;
+	var scanActive = false;
+	var scanCanvas = document.createElement('canvas');
+	scanCanvas.width = 480;
+	scanCanvas.height = 480;
+	var scanCtx = scanCanvas.getContext('2d', { willReadFrequently: true });
+
+	function extractCode(raw) {
+		if (!raw || typeof raw !== 'string') {
+			return '';
+		}
+		var s = raw.trim();
+		if (!s) {
+			return '';
+		}
+		try {
+			if (s.indexOf('http://') === 0 || s.indexOf('https://') === 0) {
+				var u = new URL(s);
+				var q = u.searchParams.get('add') || u.searchParams.get('code') || '';
+				if (q) {
+					s = q;
+				}
+			}
+		} catch (_e) {}
+		if (s.toUpperCase().indexOf('COZY:') === 0) {
+			s = s.slice(5);
+		}
+		s = s.toUpperCase().replace(/[\s-]/g, '');
+		return /^[A-Z0-9]{4,12}$/.test(s) ? s : '';
+	}
+
+	// Capture ?add=CODE / ?code=CODE invite link on initial load
+	try {
+		var sp = new URLSearchParams(window.location.search);
+		var urlCode = extractCode(sp.get('add') || sp.get('code') || '');
+		if (urlCode) {
+			pendingCode = urlCode;
+			if (window.history && window.history.replaceState) {
+				window.history.replaceState({}, '', window.location.pathname + (window.location.hash || ''));
+			}
+		}
+	} catch (_e) {}
+
+	function stopCamera() {
+		scanActive = false;
+		if (rafId) {
+			window.cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+		if (mediaStream) {
+			try {
+				mediaStream.getTracks().forEach(function (t) {
+					try { t.stop(); } catch (_e) {}
+				});
+			} catch (_e) {}
+			mediaStream = null;
+		}
+		if (video) {
+			try { video.pause(); } catch (_e) {}
+			video.srcObject = null;
+		}
+	}
+
+	function close() {
+		stopCamera();
+		if (videoWrap) {
+			videoWrap.classList.remove('found');
+		}
+		if (showPanel) {
+			showPanel.classList.remove('active');
+		}
+		if (scanPanel) {
+			scanPanel.classList.remove('active');
+		}
+		if (overlay) {
+			overlay.classList.remove('open');
+		}
+	}
+
+	function onFoundCode(code) {
+		stopCamera();
+		pendingCode = code;
+		if (videoWrap) {
+			videoWrap.classList.add('found');
+		}
+		if (scanStatus) {
+			scanStatus.textContent = 'Found ' + code + '!';
+		}
+		try {
+			if (navigator.vibrate) {
+				navigator.vibrate(60);
+			}
+		} catch (_e) {}
+		window.setTimeout(close, 220);
+	}
+
+	function renderQrToCanvas(text) {
+		if (!qrCanvas || typeof window.qrcode !== 'function') {
+			return false;
+		}
+		var qr = window.qrcode(0, 'M');
+		qr.addData(text);
+		qr.make();
+		var count = qr.getModuleCount();
+		var quiet = 4;
+		var totalMods = count + quiet * 2;
+		var size = 480;
+		var cell = Math.floor(size / totalMods);
+		if (cell < 2) {
+			cell = 2;
+		}
+		var actualSize = cell * totalMods;
+		qrCanvas.width = actualSize;
+		qrCanvas.height = actualSize;
+		var ctx = qrCanvas.getContext('2d');
+		ctx.fillStyle = '#FFFFFF';
+		ctx.fillRect(0, 0, actualSize, actualSize);
+		ctx.fillStyle = '#4A3222';
+		for (var r = 0; r < count; r++) {
+			for (var c = 0; c < count; c++) {
+				if (qr.isDark(r, c)) {
+					ctx.fillRect((c + quiet) * cell, (r + quiet) * cell, cell, cell);
+				}
+			}
+		}
+		return true;
+	}
+
+	function showMyQr(code, displayName) {
+		var clean = extractCode(code);
+		if (!clean) {
+			return;
+		}
+		stopCamera();
+		var nm = (displayName || '').trim();
+		currentShareName = nm || 'My Homestead';
+		currentShareUrl = APP_INVITE_BASE + clean;
+		if (showTitle) {
+			showTitle.textContent = nm ? (nm + "'s Homestead") : 'My Homestead';
+		}
+		if (codeText) {
+			codeText.textContent = clean;
+		}
+		if (showHint) {
+			showHint.textContent = "Scan with the in-app scanner or your phone's camera app!";
+		}
+		if (!renderQrToCanvas(currentShareUrl) && showHint) {
+			showHint.textContent = 'QR library still loading — try again in a second.';
+		}
+		if (scanPanel) {
+			scanPanel.classList.remove('active');
+		}
+		if (showPanel) {
+			showPanel.classList.add('active');
+		}
+		if (overlay) {
+			overlay.classList.add('open');
+		}
+	}
+
+	function scanLoop(nowMs) {
+		if (!scanActive) {
+			return;
+		}
+		rafId = window.requestAnimationFrame(scanLoop);
+		if (nowMs - lastScanMs < 140) {
+			return;
+		}
+		lastScanMs = nowMs;
+		if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight || typeof window.jsQR !== 'function') {
+			return;
+		}
+		try {
+			var vw = video.videoWidth;
+			var vh = video.videoHeight;
+			var outSize = 480;
+			scanCanvas.width = outSize;
+			scanCanvas.height = outSize;
+			scanCtx.fillStyle = '#FFFFFF';
+			scanCtx.fillRect(0, 0, outSize, outSize);
+			if (scanToggle % 2 === 0) {
+				// Center square crop (best for close-up QR codes)
+				var side = Math.min(vw, vh);
+				var sx = Math.floor((vw - side) / 2);
+				var sy = Math.floor((vh - side) / 2);
+				scanCtx.drawImage(video, sx, sy, side, side, 0, 0, outSize, outSize);
+			} else {
+				// Full-frame fit (best for angled / distant QR codes)
+				var scale = Math.min(outSize / vw, outSize / vh);
+				var dw = Math.floor(vw * scale);
+				var dh = Math.floor(vh * scale);
+				scanCtx.drawImage(video, 0, 0, vw, vh, Math.floor((outSize - dw) / 2), Math.floor((outSize - dh) / 2), dw, dh);
+			}
+			scanToggle++;
+			var img = scanCtx.getImageData(0, 0, outSize, outSize);
+			var hit = window.jsQR(img.data, outSize, outSize, { inversionAttempts: 'dontInvert' });
+			if (hit && hit.data) {
+				var found = extractCode(hit.data);
+				if (found) {
+					onFoundCode(found);
+				} else if (scanStatus) {
+					scanStatus.textContent = 'Not a Cozy Homestead QR — try again.';
+				}
+			}
+		} catch (_e) {}
+	}
+
+	function startCamera() {
+		stopCamera();
+		if (videoWrap) {
+			videoWrap.classList.remove('found');
+		}
+		if (retryBtn) {
+			retryBtn.style.display = 'none';
+		}
+		if (!navigator.mediaDevices || typeof navigator.mediaDevices.getUserMedia !== 'function') {
+			if (scanStatus) {
+				scanStatus.textContent = 'Camera unavailable — tap Scan Photo or enter code.';
+			}
+			if (retryBtn) {
+				retryBtn.style.display = 'block';
+			}
+			return;
+		}
+		if (scanStatus) {
+			scanStatus.textContent = 'Opening camera…';
+		}
+		navigator.mediaDevices.getUserMedia({
+			video: {
+				facingMode: { ideal: 'environment' },
+				width: { ideal: 1280 },
+				height: { ideal: 720 }
+			},
+			audio: false
+		}).then(function (stream) {
+			if (!scanPanel || !scanPanel.classList.contains('active')) {
+				stream.getTracks().forEach(function (t) { try { t.stop(); } catch (_e) {} });
+				return;
+			}
+			mediaStream = stream;
+			video.playsInline = true;
+			video.muted = true;
+			video.srcObject = stream;
+			var p = video.play();
+			if (p && typeof p.catch === 'function') {
+				p.catch(function () {});
+			}
+			if (scanStatus) {
+				scanStatus.textContent = "Point at your friend's QR code";
+			}
+			scanActive = true;
+			lastScanMs = 0;
+			rafId = window.requestAnimationFrame(scanLoop);
+		}).catch(function () {
+			if (scanStatus) {
+				scanStatus.textContent = 'Camera unavailable — tap Scan Photo or allow camera access.';
+			}
+			if (retryBtn) {
+				retryBtn.style.display = 'block';
+			}
+		});
+	}
+
+	function openScanner() {
+		if (showPanel) {
+			showPanel.classList.remove('active');
+		}
+		if (scanPanel) {
+			scanPanel.classList.add('active');
+		}
+		if (overlay) {
+			overlay.classList.add('open');
+		}
+		startCamera();
+	}
+
+	function decodePhotoFile(file) {
+		if (!file) {
+			return;
+		}
+		if (typeof window.jsQR !== 'function') {
+			if (scanStatus) {
+				scanStatus.textContent = 'Scanner still loading — try again in a second.';
+			}
+			return;
+		}
+		if (scanStatus) {
+			scanStatus.textContent = 'Reading photo…';
+		}
+		var url = URL.createObjectURL(file);
+		var imgEl = new Image();
+		imgEl.onload = function () {
+			try {
+				var maxDim = 1024;
+				var sc = Math.min(1, maxDim / Math.max(imgEl.naturalWidth || 1, imgEl.naturalHeight || 1));
+				var w = Math.max(1, Math.round((imgEl.naturalWidth || 1) * sc));
+				var h = Math.max(1, Math.round((imgEl.naturalHeight || 1) * sc));
+				scanCanvas.width = w;
+				scanCanvas.height = h;
+				scanCtx.drawImage(imgEl, 0, 0, w, h);
+				var data = scanCtx.getImageData(0, 0, w, h);
+				var hit = window.jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
+				if (hit && hit.data) {
+					var found = extractCode(hit.data);
+					if (found) {
+						onFoundCode(found);
+					} else if (scanStatus) {
+						scanStatus.textContent = 'QR found, but not a Cozy Homestead code.';
+					}
+				} else if (scanStatus) {
+					scanStatus.textContent = 'No QR code found in that photo.';
+				}
+			} catch (_e) {
+				if (scanStatus) {
+					scanStatus.textContent = 'Could not read that photo.';
+				}
+			} finally {
+				URL.revokeObjectURL(url);
+			}
+		};
+		imgEl.onerror = function () {
+			URL.revokeObjectURL(url);
+			if (scanStatus) {
+				scanStatus.textContent = 'Could not load that photo.';
+			}
+		};
+		imgEl.src = url;
+	}
+
+	if (overlay) {
+		overlay.addEventListener('click', function (ev) {
+			if (ev.target === overlay) {
+				close();
+			}
+		});
+	}
+	var showCloseBtn = document.getElementById('qr-show-close');
+	var doneBtn = document.getElementById('qr-done-btn');
+	var shareBtn = document.getElementById('qr-share-btn');
+	var scanCloseBtn = document.getElementById('qr-scan-close');
+	var cancelBtn = document.getElementById('qr-cancel-btn');
+	var photoBtn = document.getElementById('qr-photo-btn');
+
+	if (showCloseBtn) showCloseBtn.addEventListener('click', close);
+	if (doneBtn) doneBtn.addEventListener('click', close);
+	if (scanCloseBtn) scanCloseBtn.addEventListener('click', close);
+	if (cancelBtn) cancelBtn.addEventListener('click', close);
+	if (retryBtn) retryBtn.addEventListener('click', startCamera);
+	if (photoBtn && fileInput) {
+		photoBtn.addEventListener('click', function () {
+			fileInput.value = '';
+			fileInput.click();
+		});
+		fileInput.addEventListener('change', function () {
+			if (fileInput.files && fileInput.files[0]) {
+				decodePhotoFile(fileInput.files[0]);
+			}
+		});
+	}
+	if (shareBtn) {
+		shareBtn.addEventListener('click', function () {
+			if (!currentShareUrl) {
+				return;
+			}
+			if (navigator.share) {
+				navigator.share({
+					title: 'Cozy Study Homestead',
+					text: 'Add ' + currentShareName + ' in Cozy Study Homestead!',
+					url: currentShareUrl
+				}).catch(function () {});
+			} else if (navigator.clipboard && navigator.clipboard.writeText) {
+				navigator.clipboard.writeText(currentShareUrl).then(function () {
+					if (showHint) showHint.textContent = 'Invite link copied!';
+				}).catch(function () {});
+			}
+		});
+	}
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'hidden') {
+			stopCamera();
+		}
+	});
+
+	return {
+		showMyQr: showMyQr,
+		openScanner: openScanner,
+		close: close,
+		extractCode: extractCode,
+		consumePendingCode: function () {
+			var c = pendingCode;
+			pendingCode = '';
+			return c;
+		},
+		isOpen: function () {
+			return Boolean(overlay && overlay.classList.contains('open'));
 		}
 	};
 }());

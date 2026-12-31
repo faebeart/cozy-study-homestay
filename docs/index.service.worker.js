@@ -2,7 +2,7 @@
 // - ENGINE_CACHE keeps the large Godot runtime (index.wasm ~30.5 MB) across app updates.
 // - APP_CACHE updates only index.pck (~2.1 MB) and shell files, applying on the FIRST open!
 const WASM_HASH = 'ff9a6dd12862';
-const PCK_HASH = 'ec6232bec6da';
+const PCK_HASH = '878859cc78e1';
 const ENGINE_PREFIX = 'cozy-engine-';
 const APP_PREFIX = 'cozy-app-';
 const LEGACY_PREFIX = 'Cozy Study Homes-sw-cache-';
@@ -16,7 +16,9 @@ const SHELL_PRECACHE = [
 	'index.icon.png',
 	'index.apple-touch-icon.png',
 	'index.offline.html',
-	'index.manifest.json'
+	'index.manifest.json',
+	'qrcode.min.js',
+	'jsQR.min.js'
 ];
 
 const ENGINE_FILES = [
@@ -32,7 +34,9 @@ const APP_ASSET_FILES = [
 	'index.icon.png',
 	'index.apple-touch-icon.png',
 	'index.offline.html',
-	'index.manifest.json'
+	'index.manifest.json',
+	'qrcode.min.js',
+	'jsQR.min.js'
 ];
 
 let pckNeedsRefresh = false;

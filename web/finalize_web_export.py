@@ -54,7 +54,9 @@ const SHELL_PRECACHE = [
 \t'index.icon.png',
 \t'index.apple-touch-icon.png',
 \t'index.offline.html',
-\t'index.manifest.json'
+\t'index.manifest.json',
+\t'qrcode.min.js',
+\t'jsQR.min.js'
 ];
 
 const ENGINE_FILES = [
@@ -70,7 +72,9 @@ const APP_ASSET_FILES = [
 \t'index.icon.png',
 \t'index.apple-touch-icon.png',
 \t'index.offline.html',
-\t'index.manifest.json'
+\t'index.manifest.json',
+\t'qrcode.min.js',
+\t'jsQR.min.js'
 ];
 
 let pckNeedsRefresh = false;

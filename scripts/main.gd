@@ -145,9 +145,24 @@ func _ready() -> void:
 	SaveManager.inventory_changed.connect(_on_inventory_changed)
 	SaveManager.stats_changed.connect(_refresh_hud_stats)
 	SaveManager.audio_settings_changed.connect(_refresh_sound_button)
+	CloudSync.friend_lookup_result.connect(_on_global_friend_lookup)
 
 	_refresh_hud_stats()
 	_show_start_screen()
+
+	if OS.has_feature("web"):
+		var invite_t: Timer = Timer.new()
+		invite_t.one_shot = true
+		invite_t.wait_time = 1.8
+		add_child(invite_t)
+		invite_t.timeout.connect(func() -> void:
+			var invite_code: String = str(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.consumePendingCode() : ''"))
+			if not invite_code.is_empty():
+				_show_toast("Adding friend %s…" % invite_code)
+				CloudSync.add_friend_by_code(invite_code)
+			invite_t.queue_free()
+		)
+		invite_t.start()
 
 	# Restore timer AFTER all signals & UI exist so expired sessions celebrate immediately!
 	_timer.restore_from_save()
@@ -1356,6 +1371,18 @@ func _on_coins_changed(_c: int) -> void:
 
 func _on_inventory_changed() -> void:
 	_refresh_hud_stats()
+
+
+func _on_global_friend_lookup(ok: bool, code: String, msg: String) -> void:
+	if _friends_modal != null and _friends_modal.visible:
+		return
+	_show_toast(msg)
+	if ok:
+		SoundManager.play_upgrade()
+		if _world != null and not _world.showcase_mode:
+			_world.focus_neighbor(code)
+	else:
+		SoundManager.play_error()
 
 
 func _refresh_hud_stats() -> void:
