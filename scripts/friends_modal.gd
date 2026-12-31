@@ -6,6 +6,7 @@ signal visit_home_requested()
 
 var _name_input: LineEdit = null
 var _code_lbl: Label = null
+var _own_tag_btn: Button = null
 var _sync_lbl: Label = null
 var _add_input: LineEdit = null
 var _add_status_lbl: Label = null
@@ -115,6 +116,23 @@ func _build_ui() -> void:
 	copy_btn.pressed.connect(_on_copy_code_pressed)
 	code_row.add_child(copy_btn)
 
+	var tag_row: HBoxContainer = HBoxContainer.new()
+	tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	tag_row.add_theme_constant_override("separation", 8)
+	pv.add_child(tag_row)
+
+	var tag_lbl: Label = CozyUITheme.make_label("Own house name tag", 12, CozyUITheme.COL_WOOD_DARK)
+	tag_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tag_row.add_child(tag_lbl)
+
+	_own_tag_btn = Button.new()
+	_own_tag_btn.custom_minimum_size = Vector2(76, 28)
+	_own_tag_btn.pressed.connect(func() -> void:
+		SoundManager.play_ui_tap()
+		SaveManager.set_show_own_nameplate(not SaveManager.show_own_nameplate)
+	)
+	tag_row.add_child(_own_tag_btn)
+
 	_sync_lbl = CozyUITheme.make_label("Sync ready", 11, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pv.add_child(_sync_lbl)
 
@@ -216,9 +234,21 @@ func _format_study_time(total_mins: int) -> String:
 	return ("%dh" % hrs) if rem == 0 else ("%dh %dm" % [hrs, rem])
 
 
+func _refresh_own_tag_btn() -> void:
+	if _own_tag_btn == null:
+		return
+	if SaveManager.show_own_nameplate:
+		_own_tag_btn.text = "Shown"
+		CozyUITheme.style_button(_own_tag_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 12, 8, 3)
+	else:
+		_own_tag_btn.text = "Hidden"
+		CozyUITheme.style_button(_own_tag_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 10, 12, 8, 3)
+
+
 func _refresh_all() -> void:
 	if _code_lbl != null:
 		_code_lbl.text = "Your Code: %s" % SaveManager.friend_code
+	_refresh_own_tag_btn()
 	if _sync_lbl != null:
 		_sync_lbl.text = CloudSync.last_sync_status
 	if _list_box == null:

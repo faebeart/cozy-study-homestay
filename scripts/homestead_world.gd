@@ -1050,7 +1050,7 @@ func _refresh_own_nameplate() -> void:
 	if _own_nameplate != null and is_instance_valid(_own_nameplate):
 		_own_nameplate.queue_free()
 		_own_nameplate = null
-	if showcase_mode or SaveManager.friend_codes.is_empty():
+	if showcase_mode or SaveManager.friend_codes.is_empty() or not SaveManager.show_own_nameplate:
 		return
 	var house_pos: Vector3 = Vector3.ZERO
 	var best_lv: int = 0
@@ -1163,21 +1163,22 @@ func _build_neighbor_plot(code: String, plot: Dictionary, offset: Vector3) -> vo
 			rmi.position = rd[1] as Vector3
 			n_root.add_child(rmi)
 
-	# Cozy stone walkway connector across the 2-tile meadow gap back toward player's plot
-	var step_mat: StandardMaterial3D = StandardMaterial3D.new()
-	step_mat.albedo_color = Color("#DDD1BC")
-	step_mat.roughness = 0.92
-	var step_box: BoxMesh = BoxMesh.new()
-	step_box.size = Vector3(1.15, 0.05, 1.15)
+	# Cozy stepping-stone connector strictly inside the 8.22..9.78 meadow gap (no rim overlap!)
 	var gap_dir: Vector3 = (-offset).normalized()
-	for s_dist: float in [8.5, 9.5]:
-		var stone: MeshInstance3D = MeshInstance3D.new()
-		stone.mesh = step_box
-		stone.material_override = step_mat
-		stone.position = Vector3(gap_dir.x * s_dist, -0.04, gap_dir.z * s_dist)
-		if absf(gap_dir.x) > 0.5 and absf(gap_dir.z) > 0.5:
-			stone.visible = false
-		n_root.add_child(stone)
+	var is_cardinal: bool = not (absf(gap_dir.x) > 0.5 and absf(gap_dir.z) > 0.5)
+	if is_cardinal:
+		var step_mat: StandardMaterial3D = StandardMaterial3D.new()
+		step_mat.albedo_color = Color("#DDD1BC")
+		step_mat.roughness = 0.92
+		var step_box: BoxMesh = BoxMesh.new()
+		# Shorter along travel direction (0.46) so stones at 8.68 & 9.32 stay 0.23u clear of both rims and 0.18u apart
+		step_box.size = Vector3(0.46, 0.045, 0.88) if absf(gap_dir.x) > 0.5 else Vector3(0.88, 0.045, 0.46)
+		for s_dist: float in [8.68, 9.32]:
+			var stone: MeshInstance3D = MeshInstance3D.new()
+			stone.mesh = step_box
+			stone.material_override = step_mat
+			stone.position = Vector3(gap_dir.x * s_dist, -0.052, gap_dir.z * s_dist)
+			n_root.add_child(stone)
 
 	# Build local occupancy for auto-connecting fences/paths
 	var raw_objs: Variant = plot.get("placed_objects", [])

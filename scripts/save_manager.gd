@@ -30,6 +30,7 @@ var notify_enabled: bool = true
 var friend_code: String = ""
 var edit_token: String = ""
 var display_name: String = ""
+var show_own_nameplate: bool = true
 var friend_codes: Array[String] = []
 var friend_cache: Dictionary = {} # friend_code -> plot dict
 var next_uid: int = 2
@@ -64,6 +65,7 @@ func _init_default_state() -> void:
 	sound_enabled = true
 	ambience_mode = "nature"
 	notify_enabled = true
+	show_own_nameplate = true
 	placed_objects = [
 		{
 			"uid": 1,
@@ -133,6 +135,7 @@ func load_game(custom_path: String = "") -> void:
 	friend_code = str(d.get("friend_code", "")).strip_edges().to_upper()
 	edit_token = str(d.get("edit_token", "")).strip_edges()
 	display_name = str(d.get("display_name", "")).strip_edges()
+	show_own_nameplate = bool(d.get("show_own_nameplate", true))
 	friend_codes = []
 	var raw_fc: Variant = d.get("friend_codes", [])
 	if typeof(raw_fc) == TYPE_ARRAY:
@@ -296,6 +299,7 @@ func save_game() -> void:
 		"friend_code": friend_code,
 		"edit_token": edit_token,
 		"display_name": display_name,
+		"show_own_nameplate": show_own_nameplate,
 		"friend_codes": friend_codes,
 		"friend_cache": friend_cache,
 		"next_uid": next_uid,
@@ -312,12 +316,14 @@ func reset_save() -> void:
 	var keep_code: String = friend_code
 	var keep_tok: String = edit_token
 	var keep_name: String = display_name
+	var keep_show_tag: bool = show_own_nameplate
 	var keep_friends: Array[String] = friend_codes.duplicate()
 	var keep_cache: Dictionary = friend_cache.duplicate(true)
 	_init_default_state()
 	friend_code = keep_code
 	edit_token = keep_tok
 	display_name = keep_name
+	show_own_nameplate = keep_show_tag
 	friend_codes = keep_friends
 	friend_cache = keep_cache
 	_ensure_social_identity()
@@ -346,6 +352,14 @@ func set_display_name(nm: String) -> void:
 	if clean.length() > 24:
 		clean = clean.substr(0, 24)
 	display_name = clean
+	save_game()
+	friends_changed.emit()
+
+
+func set_show_own_nameplate(show_tag: bool) -> void:
+	if show_own_nameplate == show_tag:
+		return
+	show_own_nameplate = show_tag
 	save_game()
 	friends_changed.emit()
 
