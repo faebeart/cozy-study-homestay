@@ -4,6 +4,7 @@ signal closed()
 signal visit_requested(friend_code: String)
 signal visit_home_requested()
 
+var _card: PanelContainer = null
 var _name_input: LineEdit = null
 var _code_lbl: Label = null
 var _own_tag_btn: Button = null
@@ -47,62 +48,62 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(346, 0)
-	CozyUITheme.style_card(card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 18)
-	center.add_child(card)
+	_card = PanelContainer.new()
+	_card.custom_minimum_size = Vector2(468, 0)
+	CozyUITheme.style_card(_card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 28, 20)
+	center.add_child(_card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
-	card.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 14)
+	_card.add_child(vbox)
 
 	# Header
 	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
+	header.add_theme_constant_override("separation", 10)
 	vbox.add_child(header)
 
-	header.add_child(CozyUITheme.make_icon_rect("friends", 24))
-	var title: Label = CozyUITheme.make_label("Neighborhood", 20, CozyUITheme.COL_WOOD_DARK)
+	header.add_child(CozyUITheme.make_icon_rect("friends", 30))
+	var title: Label = CozyUITheme.make_label("Neighborhood", 24, CozyUITheme.COL_WOOD_DARK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
 	var close_btn: Button = Button.new()
 	close_btn.text = ""
-	close_btn.custom_minimum_size = Vector2(36, 36)
-	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 6, 4)
-	CozyUITheme.set_button_icon(close_btn, "close", 16)
+	close_btn.custom_minimum_size = Vector2(44, 44)
+	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 22, 16, 8, 6)
+	CozyUITheme.set_button_icon(close_btn, "close", 19)
 	close_btn.pressed.connect(close_modal)
 	header.add_child(close_btn)
 
 	# Your Homestead Profile Card
 	var prof_card: PanelContainer = PanelContainer.new()
-	prof_card.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF2CC"), CozyUITheme.COL_GOLD_DARK, 16, 2, 12, 10, false))
+	prof_card.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF2CC"), CozyUITheme.COL_GOLD_DARK, 18, 2, 16, 14, false))
 	vbox.add_child(prof_card)
 
 	var pv: VBoxContainer = VBoxContainer.new()
-	pv.add_theme_constant_override("separation", 7)
+	pv.add_theme_constant_override("separation", 11)
 	prof_card.add_child(pv)
 
 	var name_row: HBoxContainer = HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 6)
+	name_row.add_theme_constant_override("separation", 8)
 	pv.add_child(name_row)
 
 	_name_input = LineEdit.new()
 	_name_input.placeholder_text = "Your name…"
 	_name_input.max_length = 24
 	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_name_input.custom_minimum_size = Vector2(0, 36)
-	_name_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 10, 1, 10, 5, false))
+	_name_input.custom_minimum_size = Vector2(0, 46)
+	_name_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 12, 1, 12, 6, false))
 	_name_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
 	_name_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
-	_name_input.add_theme_font_size_override("font_size", 14)
+	_name_input.add_theme_font_size_override("font_size", 16)
 	_name_input.text_submitted.connect(func(_t: String) -> void: _on_save_name_pressed())
 	name_row.add_child(_name_input)
 
 	var save_name_btn: Button = Button.new()
 	save_name_btn.text = "Save"
-	save_name_btn.custom_minimum_size = Vector2(64, 36)
-	CozyUITheme.style_button(save_name_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 13, 10, 4)
+	save_name_btn.custom_minimum_size = Vector2(88, 46)
+	CozyUITheme.style_button(save_name_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 12, 6)
 	save_name_btn.pressed.connect(_on_save_name_pressed)
 	name_row.add_child(save_name_btn)
 
@@ -111,105 +112,105 @@ func _build_ui() -> void:
 	code_row.add_theme_constant_override("separation", 8)
 	pv.add_child(code_row)
 
-	_code_lbl = CozyUITheme.make_label("Code: ------", 15, CozyUITheme.COL_WOOD_DARK)
+	_code_lbl = CozyUITheme.make_label("Code: ------", 17, CozyUITheme.COL_WOOD_DARK)
 	_code_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	code_row.add_child(_code_lbl)
 
 	var copy_btn: Button = Button.new()
 	copy_btn.text = "Copy"
-	copy_btn.custom_minimum_size = Vector2(62, 30)
-	CozyUITheme.style_button(copy_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 10, 12, 8, 3)
+	copy_btn.custom_minimum_size = Vector2(82, 42)
+	CozyUITheme.style_button(copy_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 15, 10, 5)
 	copy_btn.pressed.connect(_on_copy_code_pressed)
 	code_row.add_child(copy_btn)
 
 	var qr_btn: Button = Button.new()
 	qr_btn.text = "QR"
-	qr_btn.custom_minimum_size = Vector2(58, 30)
-	CozyUITheme.style_button(qr_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.10), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 10, 12, 8, 3)
-	CozyUITheme.set_button_icon(qr_btn, "qr", 14)
+	qr_btn.custom_minimum_size = Vector2(84, 42)
+	CozyUITheme.style_button(qr_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.10), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 15, 10, 5)
+	CozyUITheme.set_button_icon(qr_btn, "qr", 18)
 	qr_btn.pressed.connect(_on_show_qr_pressed)
 	code_row.add_child(qr_btn)
 
 	var tag_row: HBoxContainer = HBoxContainer.new()
 	tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	tag_row.add_theme_constant_override("separation", 8)
+	tag_row.add_theme_constant_override("separation", 10)
 	pv.add_child(tag_row)
 
-	var tag_lbl: Label = CozyUITheme.make_label("Own house name tag", 12, CozyUITheme.COL_WOOD_DARK)
+	var tag_lbl: Label = CozyUITheme.make_label("Own house name tag", 15, CozyUITheme.COL_WOOD_DARK)
 	tag_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tag_row.add_child(tag_lbl)
 
 	_own_tag_btn = Button.new()
-	_own_tag_btn.custom_minimum_size = Vector2(76, 28)
+	_own_tag_btn.custom_minimum_size = Vector2(96, 40)
 	_own_tag_btn.pressed.connect(func() -> void:
 		SoundManager.play_ui_tap()
 		SaveManager.set_show_own_nameplate(not SaveManager.show_own_nameplate)
 	)
 	tag_row.add_child(_own_tag_btn)
 
-	_sync_lbl = CozyUITheme.make_label("Sync ready", 11, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_sync_lbl = CozyUITheme.make_label("Sync ready", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pv.add_child(_sync_lbl)
 
 	# Add Friend row
 	var add_row: HBoxContainer = HBoxContainer.new()
-	add_row.add_theme_constant_override("separation", 6)
+	add_row.add_theme_constant_override("separation", 8)
 	vbox.add_child(add_row)
 
 	_add_input = LineEdit.new()
 	_add_input.placeholder_text = "Enter friend's code…"
 	_add_input.max_length = 12
 	_add_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_add_input.custom_minimum_size = Vector2(0, 38)
-	_add_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 10, 2, 10, 5, false))
+	_add_input.custom_minimum_size = Vector2(0, 48)
+	_add_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 12, 2, 12, 6, false))
 	_add_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
 	_add_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
-	_add_input.add_theme_font_size_override("font_size", 14)
+	_add_input.add_theme_font_size_override("font_size", 16)
 	_add_input.text_submitted.connect(func(_t: String) -> void: _on_add_friend_pressed())
 	add_row.add_child(_add_input)
 
 	var scan_btn: Button = Button.new()
 	scan_btn.text = ""
 	scan_btn.tooltip_text = "Scan QR Code"
-	scan_btn.custom_minimum_size = Vector2(40, 38)
-	CozyUITheme.style_button(scan_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 14, 6, 4)
-	CozyUITheme.set_button_icon(scan_btn, "camera", 19)
+	scan_btn.custom_minimum_size = Vector2(54, 48)
+	CozyUITheme.style_button(scan_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 8, 5)
+	CozyUITheme.set_button_icon(scan_btn, "camera", 24)
 	scan_btn.pressed.connect(_on_scan_qr_pressed)
 	add_row.add_child(scan_btn)
 
 	var add_btn: Button = Button.new()
 	add_btn.text = "Add"
-	add_btn.custom_minimum_size = Vector2(66, 38)
-	CozyUITheme.style_button(add_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 10, 14, 12, 4)
+	add_btn.custom_minimum_size = Vector2(86, 48)
+	CozyUITheme.style_button(add_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 16, 14, 6)
 	add_btn.pressed.connect(_on_add_friend_pressed)
 	add_row.add_child(add_btn)
 
-	_add_status_lbl = CozyUITheme.make_label("", 12, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_status_lbl = CozyUITheme.make_label("", 14, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	_add_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_add_status_lbl.visible = false
 	vbox.add_child(_add_status_lbl)
 
 	# Scrollable neighbors list
 	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(0, 152)
+	scroll.custom_minimum_size = Vector2(0, 230)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
 
 	_list_box = VBoxContainer.new()
 	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_list_box.add_theme_constant_override("separation", 7)
+	_list_box.add_theme_constant_override("separation", 10)
 	scroll.add_child(_list_box)
 
 	# Bottom quick buttons
 	var bot_row: HBoxContainer = HBoxContainer.new()
-	bot_row.add_theme_constant_override("separation", 8)
+	bot_row.add_theme_constant_override("separation", 10)
 	vbox.add_child(bot_row)
 
 	var home_btn: Button = Button.new()
 	home_btn.text = "My Home"
 	home_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	home_btn.custom_minimum_size = Vector2(0, 38)
-	CozyUITheme.style_button(home_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 13, 10, 6)
-	CozyUITheme.set_button_icon(home_btn, "home", 16)
+	home_btn.custom_minimum_size = Vector2(0, 48)
+	CozyUITheme.style_button(home_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 14, 16, 12, 8)
+	CozyUITheme.set_button_icon(home_btn, "home", 20)
 	home_btn.pressed.connect(func() -> void:
 		SoundManager.play_ui_tap()
 		close_modal()
@@ -220,8 +221,8 @@ func _build_ui() -> void:
 	var refresh_btn: Button = Button.new()
 	refresh_btn.text = "Refresh All"
 	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	refresh_btn.custom_minimum_size = Vector2(0, 38)
-	CozyUITheme.style_button(refresh_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 6)
+	refresh_btn.custom_minimum_size = Vector2(0, 48)
+	CozyUITheme.style_button(refresh_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 14, 16, 12, 8)
 	refresh_btn.pressed.connect(func() -> void:
 		SoundManager.play_ui_tap()
 		if _sync_lbl != null:
@@ -233,6 +234,8 @@ func _build_ui() -> void:
 
 
 func open_modal() -> void:
+	if _card != null:
+		_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 32.0, 360.0, 480.0)
 	_refresh_all()
 	if _name_input != null:
 		_name_input.text = SaveManager.display_name
@@ -264,10 +267,10 @@ func _refresh_own_tag_btn() -> void:
 		return
 	if SaveManager.show_own_nameplate:
 		_own_tag_btn.text = "Shown"
-		CozyUITheme.style_button(_own_tag_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 12, 8, 3)
+		CozyUITheme.style_button(_own_tag_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 14, 10, 5)
 	else:
 		_own_tag_btn.text = "Hidden"
-		CozyUITheme.style_button(_own_tag_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 10, 12, 8, 3)
+		CozyUITheme.style_button(_own_tag_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 14, 10, 5)
 
 
 func _refresh_all() -> void:
@@ -284,7 +287,7 @@ func _refresh_all() -> void:
 	if SaveManager.friend_codes.is_empty():
 		var empty_lbl: Label = CozyUITheme.make_label(
 			"No neighbors yet!\nShare your code or add a friend's code above.",
-			13,
+			15,
 			CozyUITheme.COL_WOOD_MUTED,
 			HORIZONTAL_ALIGNMENT_CENTER
 		)
@@ -299,26 +302,26 @@ func _refresh_all() -> void:
 		var st: int = int(plot.get("streak_days", 1))
 
 		var row_card: PanelContainer = PanelContainer.new()
-		row_card.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF8EB"), Color("#D8C1A0"), 12, 2, 10, 7, false))
+		row_card.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF8EB"), Color("#D8C1A0"), 14, 2, 14, 11, false))
 		_list_box.add_child(row_card)
 
 		var row: HBoxContainer = HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
+		row.add_theme_constant_override("separation", 10)
 		row_card.add_child(row)
 
 		var txt_v: VBoxContainer = VBoxContainer.new()
 		txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		txt_v.add_theme_constant_override("separation", 1)
+		txt_v.add_theme_constant_override("separation", 3)
 		row.add_child(txt_v)
 
-		txt_v.add_child(CozyUITheme.make_label(nm, 14, CozyUITheme.COL_WOOD_DARK))
+		txt_v.add_child(CozyUITheme.make_label(nm, 17, CozyUITheme.COL_WOOD_DARK))
 		var sub: String = "%s · %dd streak · %s" % [_format_study_time(mins), st, code] if not plot.is_empty() else ("%s · Loading…" % code)
-		txt_v.add_child(CozyUITheme.make_label(sub, 11, CozyUITheme.COL_WOOD_MUTED))
+		txt_v.add_child(CozyUITheme.make_label(sub, 13, CozyUITheme.COL_WOOD_MUTED))
 
 		var visit_btn: Button = Button.new()
 		visit_btn.text = "Visit"
-		visit_btn.custom_minimum_size = Vector2(58, 32)
-		CozyUITheme.style_button(visit_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 12, 8, 3)
+		visit_btn.custom_minimum_size = Vector2(82, 42)
+		CozyUITheme.style_button(visit_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 10, 5)
 		visit_btn.pressed.connect(func() -> void:
 			SoundManager.play_ui_tap()
 			close_modal()
@@ -328,9 +331,9 @@ func _refresh_all() -> void:
 
 		var rm_btn: Button = Button.new()
 		rm_btn.text = ""
-		rm_btn.custom_minimum_size = Vector2(30, 32)
-		CozyUITheme.style_button(rm_btn, CozyUITheme.COL_CREAM_DARK, Color("#F2CBC6"), CozyUITheme.COL_DANGER, Color("#D8C1A0"), 10, 12, 4, 3)
-		CozyUITheme.set_button_icon(rm_btn, "close", 13)
+		rm_btn.custom_minimum_size = Vector2(42, 42)
+		CozyUITheme.style_button(rm_btn, CozyUITheme.COL_CREAM_DARK, Color("#F2CBC6"), CozyUITheme.COL_DANGER, Color("#D8C1A0"), 12, 14, 6, 5)
+		CozyUITheme.set_button_icon(rm_btn, "close", 16)
 		rm_btn.pressed.connect(func() -> void:
 			SoundManager.play_ui_close()
 			SaveManager.remove_friend_code(code)

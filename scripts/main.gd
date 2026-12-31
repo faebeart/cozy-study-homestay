@@ -247,33 +247,33 @@ func _build_hud() -> void:
 
 	_friends_btn = Button.new()
 	_friends_btn.text = ""
-	_friends_btn.custom_minimum_size = Vector2(44, 42)
-	CozyUITheme.style_button(_friends_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
-	CozyUITheme.set_button_icon(_friends_btn, "friends", 22)
+	_friends_btn.custom_minimum_size = Vector2(48, 46)
+	CozyUITheme.style_button(_friends_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
+	CozyUITheme.set_button_icon(_friends_btn, "friends", 24)
 	_friends_btn.pressed.connect(_open_friends_modal)
 	top_bar.add_child(_friends_btn)
 
 	_sound_btn = Button.new()
 	_sound_btn.text = ""
-	_sound_btn.custom_minimum_size = Vector2(44, 42)
-	CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
-	CozyUITheme.set_button_icon(_sound_btn, "sound_on", 22)
+	_sound_btn.custom_minimum_size = Vector2(48, 46)
+	CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
+	CozyUITheme.set_button_icon(_sound_btn, "sound_on", 24)
 	_sound_btn.pressed.connect(_on_sound_toggle_pressed)
 	top_bar.add_child(_sound_btn)
 
 	_night_btn = Button.new()
 	_night_btn.text = ""
-	_night_btn.custom_minimum_size = Vector2(44, 42)
-	CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
-	CozyUITheme.set_button_icon(_night_btn, "moon", 22)
+	_night_btn.custom_minimum_size = Vector2(48, 46)
+	CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
+	CozyUITheme.set_button_icon(_night_btn, "moon", 24)
 	_night_btn.pressed.connect(_on_night_toggle_pressed)
 	top_bar.add_child(_night_btn)
 
 	var menu_btn: Button = Button.new()
 	menu_btn.text = ""
-	menu_btn.custom_minimum_size = Vector2(44, 42)
-	CozyUITheme.style_button(menu_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
-	CozyUITheme.set_button_icon(menu_btn, "home", 22)
+	menu_btn.custom_minimum_size = Vector2(48, 46)
+	CozyUITheme.style_button(menu_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
+	CozyUITheme.set_button_icon(menu_btn, "home", 24)
 	menu_btn.pressed.connect(_show_start_screen)
 	top_bar.add_child(menu_btn)
 
