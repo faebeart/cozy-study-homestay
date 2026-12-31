@@ -25,16 +25,19 @@ var _lookup_code: String = ""
 func _ready() -> void:
 	_http_push = HTTPRequest.new()
 	_http_push.timeout = 12.0
+	_http_push.accept_gzip = false
 	add_child(_http_push)
 	_http_push.request_completed.connect(_on_push_completed)
 
 	_http_friends = HTTPRequest.new()
 	_http_friends.timeout = 12.0
+	_http_friends.accept_gzip = false
 	add_child(_http_friends)
 	_http_friends.request_completed.connect(_on_friends_completed)
 
 	_http_lookup = HTTPRequest.new()
 	_http_lookup.timeout = 12.0
+	_http_lookup.accept_gzip = false
 	add_child(_http_lookup)
 	_http_lookup.request_completed.connect(_on_lookup_completed)
 
@@ -60,12 +63,16 @@ func _ready() -> void:
 	init_t.start()
 
 
-func _headers() -> PackedStringArray:
-	return PackedStringArray([
+func _headers(include_json_content_type: bool = false) -> PackedStringArray:
+	var arr: PackedStringArray = PackedStringArray([
 		"apikey: " + SUPABASE_PUBLISHABLE_KEY,
 		"Authorization: Bearer " + SUPABASE_PUBLISHABLE_KEY,
-		"Content-Type: application/json",
 	])
+	if include_json_content_type:
+		arr.append("Content-Type: application/json")
+	if not OS.has_feature("web"):
+		arr.append("Accept-Encoding: identity")
+	return arr
 
 
 func schedule_push() -> void:
@@ -100,7 +107,7 @@ func push_now() -> void:
 		"p_pet_levels": SaveManager.pet_levels,
 	}
 	var url: String = SUPABASE_URL + "/rest/v1/rpc/upsert_homestead"
-	var err: Error = _http_push.request(url, _headers(), HTTPClient.METHOD_POST, JSON.stringify(body_dict))
+	var err: Error = _http_push.request(url, _headers(true), HTTPClient.METHOD_POST, JSON.stringify(body_dict))
 	if err != OK:
 		_push_busy = false
 		is_syncing = false
@@ -118,7 +125,7 @@ func _on_push_completed(result: int, response_code: int, _headers_out: PackedStr
 		var err_txt: String = body.get_string_from_utf8()
 		if err_txt.length() > 60:
 			err_txt = err_txt.substr(0, 60)
-		last_sync_status = "Offline" if result != HTTPRequest.RESULT_SUCCESS else ("Sync error (%d)" % response_code)
+		last_sync_status = "Sync error (%d/%d)" % [result, response_code]
 		sync_completed.emit(false, last_sync_status)
 
 	if _push_queued:
@@ -138,7 +145,7 @@ func fetch_all_friends() -> void:
 		SUPABASE_URL,
 		code_list.uri_encode(),
 	]
-	var err: Error = _http_friends.request(url, _headers(), HTTPClient.METHOD_GET)
+	var err: Error = _http_friends.request(url, _headers(false), HTTPClient.METHOD_GET)
 	if err != OK:
 		_friends_busy = false
 		friends_refreshed.emit(false)
@@ -189,7 +196,7 @@ func add_friend_by_code(raw_code: String) -> void:
 		SUPABASE_URL,
 		code.uri_encode(),
 	]
-	var err: Error = _http_lookup.request(url, _headers(), HTTPClient.METHOD_GET)
+	var err: Error = _http_lookup.request(url, _headers(false), HTTPClient.METHOD_GET)
 	if err != OK:
 		_lookup_busy = false
 		friend_lookup_result.emit(false, code, "Could not connect. Try again!")
@@ -200,7 +207,7 @@ func _on_lookup_completed(result: int, response_code: int, _headers_out: PackedS
 	var code: String = _lookup_code
 	_lookup_code = ""
 	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
-		friend_lookup_result.emit(false, code, "Offline or server unreachable.")
+		friend_lookup_result.emit(false, code, "Connection error (%d/%d). Try again!" % [result, response_code])
 		return
 	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if typeof(parsed) != TYPE_ARRAY or (parsed as Array).is_empty():

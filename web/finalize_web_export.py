@@ -166,6 +166,11 @@ async function handlePckFetch(event) {{
 
 self.addEventListener('fetch', (event) => {{
 \tif (event.request.method !== 'GET') return;
+\ttry {{
+\t\tif (new URL(event.request.url).origin !== self.location.origin) return;
+\t}} catch (_e) {{
+\t\treturn;
+\t}}
 \tconst isNavigate = event.request.mode === 'navigate';
 \tconst file = getFileName(event.request.url);
 
