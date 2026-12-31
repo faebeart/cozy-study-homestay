@@ -445,6 +445,104 @@ html, body {
 	justify-content: center;
 	font-size: 16px;
 }
+
+/* Cozy live update pop-up banner */
+#update-banner {
+	position: fixed;
+	top: calc(74px + env(safe-area-inset-top, 0px));
+	left: 50%;
+	transform: translate(-50%, -18px);
+	width: min(360px, calc(100vw - 24px));
+	z-index: 240;
+	display: none;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	box-sizing: border-box;
+	background: #FFF8EB;
+	border: 2.5px solid #C99626;
+	border-radius: 20px;
+	box-shadow: 0 10px 28px rgba(48, 30, 14, 0.28);
+	color: #4A3222;
+	opacity: 0;
+	transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.2, 0.85, 0.28, 1.15);
+	touch-action: manipulation;
+}
+
+#update-banner.show {
+	display: flex;
+	opacity: 1;
+	transform: translate(-50%, 0);
+}
+
+.update-badge {
+	flex: 0 0 auto;
+	width: 38px;
+	height: 38px;
+	border-radius: 12px;
+	background: #FFF1C2;
+	border: 2px solid #C99626;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 19px;
+}
+
+.update-text {
+	flex: 1;
+	min-width: 0;
+}
+
+.update-title {
+	font-size: 15px;
+	font-weight: 800;
+	color: #4A3222;
+	line-height: 1.2;
+}
+
+.update-sub {
+	font-size: 12px;
+	font-weight: 600;
+	color: #7E614B;
+	line-height: 1.25;
+	margin-top: 2px;
+}
+
+.update-actions {
+	flex: 0 0 auto;
+	display: flex;
+	flex-direction: column;
+	gap: 5px;
+}
+
+.update-btn {
+	appearance: none;
+	-webkit-appearance: none;
+	border-radius: 11px;
+	padding: 6px 13px;
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 800;
+	cursor: pointer;
+	touch-action: manipulation;
+	border: 2px solid #407339;
+	background: #5E9E56;
+	color: #FFFFFF;
+	line-height: 1.15;
+}
+
+.update-btn:disabled {
+	opacity: 0.7;
+	cursor: default;
+}
+
+.update-btn.later {
+	background: #F5E8D0;
+	border-color: #B07D52;
+	color: #5C402D;
+	font-size: 11.5px;
+	padding: 4px 10px;
+}
 		</style>
 	</head>
 	<body>
@@ -517,6 +615,18 @@ html, body {
 					<button id="qr-photo-btn" class="qr-btn" type="button">Scan Photo</button>
 					<button id="qr-cancel-btn" class="qr-btn primary" type="button">Cancel</button>
 				</div>
+			</div>
+		</div>
+
+		<div id="update-banner" role="alert" aria-live="polite">
+			<div class="update-badge" aria-hidden="true">🏡</div>
+			<div class="update-text">
+				<div class="update-title">Update available!</div>
+				<div id="update-sub" class="update-sub">New garden goodies ready (~2 MB)</div>
+			</div>
+			<div class="update-actions">
+				<button id="update-now-btn" class="update-btn" type="button">Update</button>
+				<button id="update-later-btn" class="update-btn later" type="button">Later</button>
 			</div>
 		</div>
 
@@ -798,15 +908,22 @@ window.CozyQR = (function () {
 		return /^[A-Z0-9]{4,12}$/.test(s) ? s : '';
 	}
 
-	// Capture ?add=CODE / ?code=CODE invite link on initial load
+	// Capture ?add=CODE / ?code=CODE invite link and strip any ?v= cache-buster on initial load
 	try {
 		var sp = new URLSearchParams(window.location.search);
 		var urlCode = extractCode(sp.get('add') || sp.get('code') || '');
+		var hadV = sp.has('v');
 		if (urlCode) {
 			pendingCode = urlCode;
-			if (window.history && window.history.replaceState) {
-				window.history.replaceState({}, '', window.location.pathname + (window.location.hash || ''));
-			}
+			sp.delete('add');
+			sp.delete('code');
+		}
+		if (hadV) {
+			sp.delete('v');
+		}
+		if ((urlCode || hadV) && window.history && window.history.replaceState) {
+			var rest = sp.toString();
+			window.history.replaceState({}, '', window.location.pathname + (rest ? ('?' + rest) : '') + (window.location.hash || ''));
 		}
 	} catch (_e) {}
 
@@ -1172,6 +1289,214 @@ const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"e
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
+// Live in-app update detector + 1-tap cache-clear restart (no more opening twice!)
+window.CozyUpdater = (function () {
+	var banner = document.getElementById('update-banner');
+	var subEl = document.getElementById('update-sub');
+	var nowBtn = document.getElementById('update-now-btn');
+	var laterBtn = document.getElementById('update-later-btn');
+	var dismissedHash = '';
+	var pendingUpdate = null;
+	var lastCheckMs = 0;
+	var updating = false;
+	var pollId = 0;
+
+	function showBanner(info) {
+		if (!banner) {
+			return;
+		}
+		pendingUpdate = info;
+		var wasmChanged = Boolean(info.wasmHash && info.wasmHash !== COZY_WASM_HASH);
+		if (subEl) {
+			subEl.textContent = wasmChanged
+				? 'New engine update ready — tap to restart'
+				: 'New garden goodies ready (~2 MB)';
+		}
+		if (nowBtn) {
+			nowBtn.disabled = false;
+			nowBtn.textContent = 'Update';
+		}
+		banner.style.display = 'flex';
+		window.requestAnimationFrame(function () {
+			banner.classList.add('show');
+		});
+	}
+
+	function hideBanner() {
+		if (!banner) {
+			return;
+		}
+		banner.classList.remove('show');
+		window.setTimeout(function () {
+			if (banner && !banner.classList.contains('show')) {
+				banner.style.display = 'none';
+			}
+		}, 240);
+	}
+
+	function checkForUpdate(force) {
+		if (updating || (navigator.onLine === false)) {
+			return;
+		}
+		var now = Date.now();
+		if (!force && lastCheckMs && (now - lastCheckMs) < 30000) {
+			return;
+		}
+		lastCheckMs = now;
+		try {
+			if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+				navigator.serviceWorker.getRegistration().then(function (reg) {
+					if (reg && reg.update) {
+						reg.update().catch(function () {});
+					}
+				}).catch(function () {});
+			}
+		} catch (_e) {}
+
+		fetch('version.json?t=' + now, { cache: 'no-store' }).then(function (res) {
+			if (!res || !res.ok) {
+				return null;
+			}
+			return res.json();
+		}).then(function (data) {
+			if (!data || typeof data !== 'object') {
+				return;
+			}
+			var remotePck = String(data.pckHash || '');
+			var remoteWasm = String(data.wasmHash || '');
+			if (!remotePck) {
+				return;
+			}
+			var pckDiff = remotePck !== COZY_PCK_HASH;
+			var wasmDiff = Boolean(remoteWasm && remoteWasm !== COZY_WASM_HASH);
+			if (pckDiff || wasmDiff) {
+				if (dismissedHash === remotePck && !force) {
+					return;
+				}
+				showBanner({ pckHash: remotePck, wasmHash: remoteWasm });
+			}
+		}).catch(function () {});
+	}
+
+	function applyUpdate() {
+		if (updating) {
+			return;
+		}
+		updating = true;
+		if (nowBtn) {
+			nowBtn.disabled = true;
+			nowBtn.textContent = 'Updating…';
+		}
+		if (laterBtn) {
+			laterBtn.disabled = true;
+		}
+		var targetPck = (pendingUpdate && pendingUpdate.pckHash) ? pendingUpdate.pckHash : String(Date.now());
+		var wasmChanged = Boolean(pendingUpdate && pendingUpdate.wasmHash && pendingUpdate.wasmHash !== COZY_WASM_HASH);
+
+		var cacheTask = Promise.resolve();
+		if ('caches' in window && window.caches.keys) {
+			cacheTask = window.caches.keys().then(function (keys) {
+				return Promise.all(keys.filter(function (k) {
+					if (k.indexOf('cozy-app-') === 0) return true;
+					if (wasmChanged && k.indexOf('cozy-engine-') === 0) return true;
+					return false;
+				}).map(function (k) {
+					return window.caches.delete(k);
+				}));
+			}).catch(function () {});
+		}
+
+		var swTask = Promise.resolve();
+		if ('serviceWorker' in navigator) {
+			swTask = new Promise(function (resolve) {
+				var settled = false;
+				function done() {
+					if (!settled) {
+						settled = true;
+						resolve();
+					}
+				}
+				var fb = window.setTimeout(done, 400);
+				try {
+					if (navigator.serviceWorker.controller) {
+						var ch = new MessageChannel();
+						ch.port1.onmessage = function () {
+							window.clearTimeout(fb);
+							done();
+						};
+						navigator.serviceWorker.controller.postMessage({ type: 'invalidate-pck' }, [ch.port2]);
+					} else {
+						window.clearTimeout(fb);
+						done();
+					}
+				} catch (_e) {
+					window.clearTimeout(fb);
+					done();
+				}
+			});
+			try {
+				if (navigator.serviceWorker.getRegistration) {
+					navigator.serviceWorker.getRegistration().then(function (reg) {
+						if (reg && reg.update) {
+							reg.update().catch(function () {});
+						}
+					}).catch(function () {});
+				}
+			} catch (_e) {}
+		}
+
+		Promise.all([cacheTask, swTask]).then(function () {
+			try {
+				window.localStorage.setItem('cozy_pck_hash', '');
+			} catch (_e) {}
+			var nextUrl = window.location.pathname + '?v=' + encodeURIComponent(targetPck);
+			window.location.replace(nextUrl);
+		});
+	}
+
+	if (nowBtn) {
+		nowBtn.addEventListener('click', applyUpdate);
+	}
+	if (laterBtn) {
+		laterBtn.addEventListener('click', function () {
+			if (pendingUpdate && pendingUpdate.pckHash) {
+				dismissedHash = pendingUpdate.pckHash;
+			}
+			hideBanner();
+		});
+	}
+
+	function startAutoChecks() {
+		window.setTimeout(function () {
+			checkForUpdate(true);
+		}, 3000);
+		if (!pollId) {
+			pollId = window.setInterval(function () {
+				if (document.visibilityState === 'visible') {
+					checkForUpdate(false);
+				}
+			}, 300000);
+		}
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'visible') {
+				checkForUpdate(false);
+			}
+		});
+		window.addEventListener('pageshow', function () {
+			checkForUpdate(false);
+		});
+		window.addEventListener('focus', function () {
+			checkForUpdate(false);
+		});
+	}
+
+	return {
+		checkForUpdate: checkForUpdate,
+		applyUpdate: applyUpdate,
+		startAutoChecks: startAutoChecks
+	};
+}());
+
 (function () {
 	const statusOverlay = document.getElementById('status');
 	const progressWrap = document.getElementById('progress-wrap');
@@ -1374,6 +1699,9 @@ const engine = new Engine(GODOT_CONFIG);
 				window.localStorage.setItem('cozy_pck_hash', COZY_PCK_HASH);
 			} catch (_e) {}
 			setStatusMode('hidden');
+			if (window.CozyUpdater && window.CozyUpdater.startAutoChecks) {
+				window.CozyUpdater.startAutoChecks();
+			}
 		}, displayFailureNotice);
 	}
 }());

@@ -86,7 +86,7 @@ async function fetchWithTimeout(request, opts, timeoutMs) {
 async function networkFirstHtml(event) {
 	const cache = await caches.open(APP_CACHE);
 	try {
-		const res = await fetchWithTimeout(event.request.url, { cache: 'no-cache' }, 2500);
+		const res = await fetchWithTimeout(event.request.url, { cache: 'no-store' }, 3000);
 		if (res && res.ok) {
 			cache.put('index.html', res.clone());
 			return res;
@@ -116,7 +116,7 @@ async function handlePckFetch(event) {
 		if (cached) return cached;
 	}
 	try {
-		const res = await fetch(event.request.url, { cache: 'no-cache' });
+		const res = await fetch(event.request.url, { cache: 'no-store' });
 		if (res && res.ok) {
 			pckNeedsRefresh = false;
 			cache.put('index.pck', res.clone());
@@ -139,6 +139,7 @@ self.addEventListener('fetch', (event) => {
 	}
 	const isNavigate = event.request.mode === 'navigate';
 	const file = getFileName(event.request.url);
+	if (file === 'version.json') return;
 
 	if (isNavigate || file === '' || file === 'index.html') {
 		event.respondWith(networkFirstHtml(event));

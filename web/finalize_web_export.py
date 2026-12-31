@@ -1,4 +1,5 @@
 import hashlib
+import json
 import os
 import re
 
@@ -8,6 +9,7 @@ WASM_PATH = os.path.join(DOCS, "index.wasm")
 PCK_PATH = os.path.join(DOCS, "index.pck")
 HTML_PATH = os.path.join(DOCS, "index.html")
 SW_PATH = os.path.join(DOCS, "index.service.worker.js")
+VERSION_PATH = os.path.join(DOCS, "version.json")
 
 
 def sha256_short(path: str) -> str:
@@ -124,7 +126,7 @@ async function fetchWithTimeout(request, opts, timeoutMs) {{
 async function networkFirstHtml(event) {{
 \tconst cache = await caches.open(APP_CACHE);
 \ttry {{
-\t\tconst res = await fetchWithTimeout(event.request.url, {{ cache: 'no-cache' }}, 2500);
+\t\tconst res = await fetchWithTimeout(event.request.url, {{ cache: 'no-store' }}, 3000);
 \t\tif (res && res.ok) {{
 \t\t\tcache.put('index.html', res.clone());
 \t\t\treturn res;
@@ -154,7 +156,7 @@ async function handlePckFetch(event) {{
 \t\tif (cached) return cached;
 \t}}
 \ttry {{
-\t\tconst res = await fetch(event.request.url, {{ cache: 'no-cache' }});
+\t\tconst res = await fetch(event.request.url, {{ cache: 'no-store' }});
 \t\tif (res && res.ok) {{
 \t\t\tpckNeedsRefresh = false;
 \t\t\tcache.put('index.pck', res.clone());
@@ -177,6 +179,7 @@ self.addEventListener('fetch', (event) => {{
 \t}}
 \tconst isNavigate = event.request.mode === 'navigate';
 \tconst file = getFileName(event.request.url);
+\tif (file === 'version.json') return;
 
 \tif (isNavigate || file === '' || file === 'index.html') {{
 \t\tevent.respondWith(networkFirstHtml(event));
@@ -227,10 +230,15 @@ self.addEventListener('message', (event) => {{
 }});
 """
 
+    with open(VERSION_PATH, "w", encoding="utf-8", newline="\n") as f:
+        json.dump({"pckHash": pck_hash, "wasmHash": wasm_hash}, f, indent=2)
+        f.write("\n")
+
     with open(SW_PATH, "w", encoding="utf-8", newline="\n") as f:
         f.write(sw_code)
 
     print(f"FINALIZED WEB EXPORT: WASM_HASH={wasm_hash}  PCK_HASH={pck_hash}")
+    print(f"  version.json: {VERSION_PATH}")
     print(f"  index.wasm: {os.path.getsize(WASM_PATH)/1024/1024:.2f} MB")
     print(f"  index.pck:  {os.path.getsize(PCK_PATH)/1024/1024:.2f} MB")
 
