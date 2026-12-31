@@ -1,6 +1,6 @@
 extends Node3D
 
-enum State { IDLE, WALK, SIT, LAY_DOWN }
+enum State { IDLE, WALK, SIT, LAY_DOWN, GO_TO_HOUSE, IN_HOUSE }
 
 var pet_id: String = ""
 var pet_kind: String = "dog"
@@ -45,6 +45,9 @@ var _celebrate_base_yaw: float = 0.0
 var _head_look_yaw: float = 0.0
 var _head_look_timer: float = 1.5
 var _phase: float = 0.0
+var _house_door_info: Dictionary = {}
+var _house_tween: Tween = null
+var _in_house_nod_timer: float = 0.0
 
 
 func setup(p_pet_id: String, p_world: Node3D, spawn_pos: Vector3, p_level: int = 1, p_host_uid: int = -1) -> void:
@@ -195,6 +198,12 @@ func trigger_pet_love() -> void:
 		if world_ref != null and world_ref.has_method("spawn_water_ripples"):
 			world_ref.spawn_water_ripples(Vector3(position.x, 0.088, position.z), true)
 		return
+	if current_state == State.IN_HOUSE:
+		_in_house_nod_timer = 0.55
+		_state_timer = maxf(_state_timer, 3.5)
+		if world_ref != null and world_ref.has_method("spawn_floating_hearts"):
+			world_ref.spawn_floating_hearts(position + Vector3(0.0, 0.54, 0.0), 2)
+		return
 	_hop_timer = 0.54
 	if pet_kind == "snail":
 		if world_ref != null and world_ref.has_method("spawn_floating_hearts"):
@@ -212,7 +221,92 @@ func trigger_pet_love() -> void:
 		world_ref.spawn_floating_hearts(position + Vector3(0.0, hy, 0.0), 2)
 
 
+func is_in_house() -> bool:
+	return current_state == State.IN_HOUSE
+
+
+func _set_house_hidden_parts(hidden: bool) -> void:
+	if _leg_fl != null: _leg_fl.visible = not hidden
+	if _leg_fr != null: _leg_fr.visible = not hidden
+	if _leg_bl != null: _leg_bl.visible = not hidden
+	if _leg_br != null: _leg_br.visible = not hidden
+	if _tail != null: _tail.visible = not hidden
+
+
+func _get_house_y_offset() -> float:
+	if pet_id == "pet_dog_corgi":
+		return -0.07
+	if pet_id == "pet_dog_shiba":
+		return -0.14
+	return -0.11
+
+
+func exit_dog_house_immediate() -> void:
+	if _house_tween != null and _house_tween.is_valid():
+		_house_tween.kill()
+		_house_tween = null
+	_set_house_hidden_parts(false)
+	if _model_root != null:
+		_model_root.scale = Vector3.ONE
+		_model_root.position = Vector3.ZERO
+	_in_house_nod_timer = 0.0
+	if current_state == State.IN_HOUSE or current_state == State.GO_TO_HOUSE:
+		current_state = State.IDLE
+		_state_timer = 1.5
+		_waypoints.clear()
+
+
+func _enter_dog_house() -> void:
+	if _house_door_info.is_empty() or not bool(_house_door_info.get("ok", false)):
+		current_state = State.IDLE
+		_state_timer = 2.0
+		return
+	if _house_tween != null and _house_tween.is_valid():
+		_house_tween.kill()
+	current_state = State.IN_HOUSE
+	_state_timer = randf_range(6.5, 11.5)
+	_waypoints.clear()
+	_set_house_hidden_parts(true)
+	var target_pos: Vector3 = _house_door_info["peek_pos"] as Vector3
+	var target_yaw: float = float(_house_door_info["yaw"])
+	var yaw_diff: float = wrapf(target_yaw - rotation.y, -PI, PI)
+	var y_off: float = _get_house_y_offset()
+	_house_tween = create_tween().set_parallel(true)
+	_house_tween.tween_property(self, "position", target_pos, 0.32).set_ease(Tween.EASE_OUT)
+	_house_tween.tween_property(self, "rotation:y", rotation.y + yaw_diff, 0.28).set_ease(Tween.EASE_OUT)
+	if _model_root != null:
+		_house_tween.tween_property(_model_root, "scale", Vector3(0.78, 0.78, 0.78), 0.30).set_ease(Tween.EASE_OUT)
+		_house_tween.tween_property(_model_root, "position:y", y_off, 0.30).set_ease(Tween.EASE_OUT)
+
+
+func _leave_dog_house() -> void:
+	if _house_tween != null and _house_tween.is_valid():
+		_house_tween.kill()
+	var info: Dictionary = {}
+	if world_ref != null and world_ref.has_method("get_dog_house_door_info"):
+		info = world_ref.get_dog_house_door_info(host_uid)
+	if not bool(info.get("ok", false)):
+		exit_dog_house_immediate()
+		return
+	_house_door_info = info
+	_set_house_hidden_parts(false)
+	var exit_pos: Vector3 = info["entry_pos"] as Vector3
+	current_state = State.IDLE
+	_state_timer = 1.0
+	_in_house_nod_timer = 0.0
+	_house_tween = create_tween().set_parallel(true)
+	_house_tween.tween_property(self, "position", exit_pos, 0.36).set_ease(Tween.EASE_OUT)
+	if _model_root != null:
+		_house_tween.tween_property(_model_root, "scale", Vector3.ONE, 0.30).set_ease(Tween.EASE_OUT)
+		_house_tween.tween_property(_model_root, "position:y", 0.0, 0.30).set_ease(Tween.EASE_OUT)
+	_house_tween.chain().tween_callback(func() -> void:
+		if not stay_put and current_state == State.IDLE:
+			_pick_next_state(false)
+	)
+
+
 func play_celebration_twirl() -> void:
+	exit_dog_house_immediate()
 	_celebrate_timer = 0.95
 	_celebrate_base_yaw = deg_to_rad(45.0)
 	rotation.y = _celebrate_base_yaw
@@ -237,6 +331,8 @@ func set_stay_put(enabled: bool, facing_yaw: float = 0.0) -> void:
 
 func force_repath() -> void:
 	if stay_put:
+		return
+	if current_state == State.IN_HOUSE or current_state == State.GO_TO_HOUSE:
 		return
 	_waypoints.clear()
 	if current_state == State.WALK:
@@ -283,6 +379,40 @@ func _process(delta: float) -> void:
 		if move_v.length_squared() > 0.000001:
 			var dir: Vector3 = move_v.normalized()
 			rotation.y = lerp_angle(rotation.y, atan2(dir.x, dir.z), clampf(delta * 9.0, 0.0, 1.0))
+		_apply_procedural_animation(delta)
+		return
+
+	if _in_house_nod_timer > 0.0:
+		_in_house_nod_timer = maxf(0.0, _in_house_nod_timer - delta)
+
+	if current_state == State.IN_HOUSE:
+		_state_timer -= delta
+		if _head_look_timer <= 0.0:
+			_head_look_timer = randf_range(1.3, 2.8)
+			_head_look_yaw = randf_range(-0.42, 0.42)
+		if _state_timer <= 0.0:
+			_leave_dog_house()
+			return
+		_apply_procedural_animation(delta)
+		return
+
+	if current_state == State.GO_TO_HOUSE:
+		if _waypoints.is_empty() or _state_timer <= 0.0:
+			_enter_dog_house()
+		else:
+			var next_hwp: Vector3 = _waypoints[0]
+			var to_hwp: Vector3 = next_hwp - position
+			to_hwp.y = 0.0
+			var hdist: float = to_hwp.length()
+			if hdist < 0.09:
+				_waypoints.remove_at(0)
+				if _waypoints.is_empty():
+					_enter_dog_house()
+					return
+			else:
+				var hdir: Vector3 = to_hwp / hdist
+				position += hdir * minf(hdist, _walk_speed * delta)
+				rotation.y = lerp_angle(rotation.y, atan2(hdir.x, hdir.z), clampf(delta * 9.0, 0.0, 1.0))
 		_apply_procedural_animation(delta)
 		return
 
@@ -339,6 +469,19 @@ func _pick_next_state(initial: bool) -> void:
 		else:
 			current_state = State.LAY_DOWN
 	else:
+		# Dogs occasionally head back into their doghouse to peek out!
+		if pet_kind == "dog" and host_uid >= 0 and not stay_put and roll < 0.30 and world_ref != null and world_ref.has_method("get_dog_house_door_info"):
+			var dinfo: Dictionary = world_ref.get_dog_house_door_info(host_uid)
+			if bool(dinfo.get("ok", false)):
+				_house_door_info = dinfo
+				var entry_p: Vector3 = dinfo["entry_pos"] as Vector3
+				var hpath: Array[Vector3] = world_ref.find_walk_path(position, entry_p)
+				if not hpath.is_empty() or position.distance_to(entry_p) < 0.85:
+					hpath.append(dinfo["door_step"] as Vector3)
+					_waypoints = hpath
+					current_state = State.GO_TO_HOUSE
+					_state_timer = 12.0
+					return
 		if roll < 0.64:
 			current_state = State.WALK
 		elif roll < 0.80:
@@ -503,6 +646,22 @@ func _apply_procedural_animation(delta: float) -> void:
 			_head.rotation = _head.rotation.lerp(h_rot, blend)
 		return
 
+	if current_state == State.IN_HOUSE:
+		var nod_pitch: float = 0.0
+		if _in_house_nod_timer > 0.0:
+			var np: float = 1.0 - (_in_house_nod_timer / 0.55)
+			nod_pitch = sin(np * TAU) * 0.22
+		b_pos.y += sin(t * 2.2) * 0.012
+		h_rot.y += _head_look_yaw
+		h_rot.x += nod_pitch + sin(t * 1.4) * 0.05
+		h_rot.z += sin(t * 1.1) * 0.09
+		if _body != null:
+			_body.position = _body.position.lerp(b_pos, blend)
+			_body.rotation = _body.rotation.lerp(b_rot, blend)
+		if _head != null:
+			_head.rotation = _head.rotation.lerp(h_rot, blend)
+		return
+
 	if pet_kind == "rabbit":
 		var bunny_bounce: float = 0.0
 		match current_state:
@@ -542,7 +701,7 @@ func _apply_procedural_animation(delta: float) -> void:
 		var excited: float = 2.4 if _hop_timer > 0.0 else 1.0
 		var breath: float = sin(t * 2.4) * 0.012
 		match current_state:
-			State.WALK:
+			State.WALK, State.GO_TO_HOUSE:
 				var stride: float = sin(t * 9.5) * 0.50
 				b_pos.y += absf(sin(t * 9.5)) * 0.028
 				b_rot.z += sin(t * 9.5) * 0.04

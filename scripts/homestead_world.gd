@@ -639,12 +639,43 @@ func nudge_pets_out_of_solid_tiles() -> void:
 		var h_actor: Node3D = _habitat_pets[h_uid_var] as Node3D
 		if not is_instance_valid(h_actor) or h_actor.pet_kind != "dog":
 			continue
+		if h_actor.has_method("is_in_house") and bool(h_actor.call("is_in_house")):
+			continue
 		var h_cell: Vector2i = world_to_grid_raw(h_actor.position)
 		if not is_cell_walkable(h_cell.x, h_cell.y):
 			h_actor.position = _find_nearest_walkable_world(h_actor.position)
 			h_actor.force_repath()
 		else:
 			h_actor.force_repath()
+
+
+func get_dog_house_door_info(host_uid: int) -> Dictionary:
+	if host_uid < 0 or not placed_data.has(host_uid):
+		return {"ok": false}
+	var ed: Dictionary = placed_data[host_uid] as Dictionary
+	var item_id: String = str(ed.get("item_id", ""))
+	if not ItemCatalog.is_dog_house(item_id):
+		return {"ok": false}
+	var rot: int = posmod(int(ed.get("rot", 0)), 4)
+	var rot_y: float = float(rot) * (-PI * 0.5)
+	var fwd: Vector3 = Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, rot_y)
+	var center: Vector3 = grid_to_world(int(ed["gx"]), int(ed["gz"]), Vector2i(1, 1))
+	var door_z: float = 0.301 if item_id == "dog_house_lv2" else 0.335
+	var peek_pos: Vector3 = center + fwd * (door_z - 0.145)
+	var door_step: Vector3 = center + fwd * 0.58
+	var entry_pos: Vector3 = center + fwd * 1.0
+	var entry_cell: Vector2i = world_to_grid_raw(entry_pos)
+	if not is_cell_walkable(entry_cell.x, entry_cell.y):
+		entry_pos = _get_front_of_host_spawn_pos(host_uid)
+	return {
+		"ok": true,
+		"center": center,
+		"peek_pos": peek_pos,
+		"door_step": door_step,
+		"entry_pos": entry_pos,
+		"yaw": rot_y,
+		"item_id": item_id,
+	}
 
 
 func get_home_world_pos(kind: String, host_uid: int = -1) -> Vector3:
@@ -1329,6 +1360,8 @@ func _relocate_habitat_pet(host_uid: int) -> void:
 		var lvl_info: Dictionary = ItemCatalog.get_pet_level_info(actor.pet_id, actor.pet_level)
 		actor.set_pond_orbit(get_pond_center(host_uid), float(lvl_info.get("swim_y", 0.06)), float(lvl_info.get("orbit_r", 0.38)))
 	elif ItemCatalog.is_dog_house(item_id):
+		if actor.has_method("exit_dog_house_immediate"):
+			actor.call("exit_dog_house_immediate")
 		actor.position = _get_front_of_host_spawn_pos(host_uid)
 		actor.force_repath()
 
@@ -2047,6 +2080,11 @@ func _trigger_item_interaction(uid: int, item_id: String, world_pos: Vector3) ->
 				if is_instance_valid(r_actor):
 					r_actor.trigger_pet_love()
 		SoundManager.play_pet_sound("pet_rabbit_white")
+	elif ItemCatalog.is_dog_house(item_id) and _habitat_pets.has(uid):
+		var d_actor: Node3D = _habitat_pets[uid] as Node3D
+		if is_instance_valid(d_actor) and d_actor.has_method("is_in_house") and bool(d_actor.call("is_in_house")):
+			d_actor.trigger_pet_love()
+			SoundManager.play_pet_sound(d_actor.pet_id)
 
 
 # ============================================================
