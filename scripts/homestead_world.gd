@@ -36,6 +36,11 @@ var _prime_mat_cache: Dictionary = {}
 
 var _objects_root: Node3D = null
 var _pets_root: Node3D = null
+var _neighbors_root: Node3D = null
+var _neighbor_slots: Dictionary = {} # friend_code -> Vector3 center
+var _own_nameplate: Label3D = null
+var _plot_mat: ShaderMaterial = null
+var _rim_mat: StandardMaterial3D = null
 var _pet_actors: Dictionary = {} # pet_id -> Node3D (pet_actor)
 var _habitat_pets: Dictionary = {} # host_uid (int) -> Node3D (pet_actor)
 var _grid_overlay: MeshInstance3D = null
@@ -69,6 +74,18 @@ var _selected_uid: int = -1
 var showcase_mode: bool = false
 
 
+const NEIGHBOR_OFFSETS: Array[Vector3] = [
+	Vector3(18.0, 0.0, 0.0),
+	Vector3(-18.0, 0.0, 0.0),
+	Vector3(0.0, 0.0, -18.0),
+	Vector3(0.0, 0.0, 18.0),
+	Vector3(18.0, 0.0, -18.0),
+	Vector3(-18.0, 0.0, -18.0),
+	Vector3(18.0, 0.0, 18.0),
+	Vector3(-18.0, 0.0, 18.0),
+]
+
+
 func _ready() -> void:
 	_setup_environment()
 	_setup_lights()
@@ -86,11 +103,19 @@ func _ready() -> void:
 	_pets_root.name = "Pets"
 	add_child(_pets_root)
 
+	_neighbors_root = Node3D.new()
+	_neighbors_root.name = "Neighbors"
+	add_child(_neighbors_root)
+
 	iso_camera = Node3D.new()
 	iso_camera.name = "IsoCamera"
 	iso_camera.set_script(load("res://scripts/iso_camera.gd"))
 	add_child(iso_camera)
 	iso_camera.ground_tapped.connect(_on_ground_tapped)
+
+	SaveManager.friends_changed.connect(rebuild_neighbors)
+	CloudSync.friends_refreshed.connect(func(_ok: bool) -> void: rebuild_neighbors())
+	SaveManager.stats_changed.connect(_refresh_own_nameplate)
 
 	rebuild_from_save()
 	set_night_mode(SaveManager.is_night, true)
@@ -313,7 +338,7 @@ func _apply_night_factor(f: float) -> void:
 
 func _setup_meadow() -> void:
 	var outer_mesh: PlaneMesh = PlaneMesh.new()
-	outer_mesh.size = Vector2(64.0, 64.0)
+	outer_mesh.size = Vector2(110.0, 110.0)
 	var outer_mat: StandardMaterial3D = StandardMaterial3D.new()
 	outer_mat.albedo_color = Color("#5CA43E")
 	outer_mat.roughness = 0.96
@@ -351,6 +376,7 @@ void fragment() {
 """
 	var plot_mat: ShaderMaterial = ShaderMaterial.new()
 	plot_mat.shader = plot_shader
+	_plot_mat = plot_mat
 	var plot: MeshInstance3D = MeshInstance3D.new()
 	plot.name = "BuildablePlot"
 	plot.mesh = plot_mesh
@@ -361,6 +387,7 @@ void fragment() {
 	var rim_mat: StandardMaterial3D = StandardMaterial3D.new()
 	rim_mat.albedo_color = Color("#87B85B")
 	rim_mat.roughness = 0.95
+	_rim_mat = rim_mat
 	var rim_w: float = 0.22
 	var rim_h: float = 0.08
 	var rim_y: float = -0.055
@@ -990,7 +1017,299 @@ func rebuild_from_save() -> void:
 	_update_all_auto_connects()
 	_sync_all_parked_car_positions()
 	rebuild_pets_from_save()
+	if not showcase_mode:
+		rebuild_neighbors()
 	_apply_night_factor(_night_factor)
+
+
+func _format_study_short(total_mins: int) -> String:
+	if total_mins < 60:
+		return "%dm" % total_mins
+	var hrs: int = floori(float(total_mins) / 60.0)
+	var rem: int = total_mins % 60
+	return ("%dh" % hrs) if rem == 0 else ("%dh %dm" % [hrs, rem])
+
+
+func _make_nameplate(label_text: String, pos: Vector3) -> Label3D:
+	var lbl: Label3D = Label3D.new()
+	lbl.text = label_text
+	lbl.position = pos
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.no_depth_test = true
+	lbl.font_size = 46
+	lbl.outline_size = 14
+	lbl.pixel_size = 0.011
+	lbl.modulate = Color("#FFF8EB")
+	lbl.outline_modulate = Color("#4A3222")
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	return lbl
+
+
+func _refresh_own_nameplate() -> void:
+	if _own_nameplate != null and is_instance_valid(_own_nameplate):
+		_own_nameplate.queue_free()
+		_own_nameplate = null
+	if showcase_mode or SaveManager.friend_codes.is_empty():
+		return
+	var house_pos: Vector3 = Vector3.ZERO
+	var best_lv: int = 0
+	for uid_var: Variant in placed_data.keys():
+		var ed: Dictionary = placed_data[int(uid_var)] as Dictionary
+		var iid: String = str(ed.get("item_id", ""))
+		if iid.begins_with("cottage_"):
+			var lv: int = int(ItemCatalog.get_item(iid).get("level", 1))
+			if lv >= best_lv:
+				best_lv = lv
+				var fp: Vector2i = ItemCatalog.get_rotated_size(iid, int(ed.get("rot", 0)))
+				house_pos = grid_to_world(int(ed["gx"]), int(ed["gz"]), fp)
+	var nm: String = SaveManager.display_name.strip_edges()
+	if nm.is_empty():
+		nm = "You"
+	var text: String = "%s\n%s · %dd" % [nm, _format_study_short(SaveManager.total_study_minutes), SaveManager.streak_days]
+	var height_y: float = 4.65 if best_lv >= 3 else (4.15 if best_lv == 2 else 3.75)
+	_own_nameplate = _make_nameplate(text, house_pos + Vector3(0.0, height_y, 0.0))
+	_neighbors_root.add_child(_own_nameplate)
+
+
+func focus_neighbor(code: String) -> bool:
+	var clean: String = code.strip_edges().to_upper()
+	if not _neighbor_slots.has(clean):
+		return false
+	var pos: Vector3 = _neighbor_slots[clean] as Vector3
+	if iso_camera != null:
+		iso_camera.focus_world_point(pos, 14.5)
+	return true
+
+
+func rebuild_neighbors() -> void:
+	if _neighbors_root == null:
+		return
+	_own_nameplate = null
+	_neighbor_slots.clear()
+	for ch: Node in _neighbors_root.get_children():
+		ch.queue_free()
+
+	if showcase_mode:
+		if iso_camera != null:
+			iso_camera.set_pan_bounds(-8.5, 8.5, -8.5, 8.5, 24.0)
+		return
+
+	var min_x: float = -7.5
+	var max_x: float = 7.5
+	var min_z: float = -7.5
+	var max_z: float = 7.5
+	var active_count: int = 0
+
+	var slot_idx: int = 0
+	for code: String in SaveManager.friend_codes:
+		if slot_idx >= NEIGHBOR_OFFSETS.size():
+			break
+		var plot: Dictionary = SaveManager.friend_cache.get(code, {}) as Dictionary
+		if plot.is_empty():
+			continue
+		var offset: Vector3 = NEIGHBOR_OFFSETS[slot_idx]
+		slot_idx += 1
+		active_count += 1
+		_neighbor_slots[code] = offset
+		min_x = minf(min_x, offset.x - 7.5)
+		max_x = maxf(max_x, offset.x + 7.5)
+		min_z = minf(min_z, offset.z - 7.5)
+		max_z = maxf(max_z, offset.z + 7.5)
+		_build_neighbor_plot(code, plot, offset)
+
+	if active_count > 0:
+		_refresh_own_nameplate()
+		if iso_camera != null:
+			iso_camera.set_pan_bounds(min_x, max_x, min_z, max_z, 30.0)
+	else:
+		if iso_camera != null:
+			iso_camera.set_pan_bounds(-7.5, 7.5, -7.5, 7.5, 21.0)
+
+
+func _build_neighbor_plot(code: String, plot: Dictionary, offset: Vector3) -> void:
+	var n_root: Node3D = Node3D.new()
+	n_root.name = "Neighbor_%s" % code
+	n_root.position = offset
+	_neighbors_root.add_child(n_root)
+
+	# Matching 16x16 meadow plot & cream rim strips
+	if _plot_mat != null:
+		var pm: PlaneMesh = PlaneMesh.new()
+		pm.size = Vector2(float(GRID_SIZE), float(GRID_SIZE))
+		var p_mi: MeshInstance3D = MeshInstance3D.new()
+		p_mi.mesh = pm
+		p_mi.material_override = _plot_mat
+		p_mi.position.y = 0.0
+		n_root.add_child(p_mi)
+
+	if _rim_mat != null:
+		var rim_w: float = 0.22
+		var rim_h: float = 0.08
+		var rim_y: float = -0.055
+		var rim_defs: Array = [
+			[Vector3(float(GRID_SIZE) + rim_w * 2.0, rim_h, rim_w), Vector3(0.0, rim_y, -(HALF_GRID + rim_w * 0.5))],
+			[Vector3(float(GRID_SIZE) + rim_w * 2.0, rim_h, rim_w), Vector3(0.0, rim_y, HALF_GRID + rim_w * 0.5)],
+			[Vector3(rim_w, rim_h, float(GRID_SIZE)), Vector3(-(HALF_GRID + rim_w * 0.5), rim_y, 0.0)],
+			[Vector3(rim_w, rim_h, float(GRID_SIZE)), Vector3(HALF_GRID + rim_w * 0.5, rim_y, 0.0)],
+		]
+		for rd_var: Variant in rim_defs:
+			var rd: Array = rd_var as Array
+			var rbm: BoxMesh = BoxMesh.new()
+			rbm.size = rd[0] as Vector3
+			var rmi: MeshInstance3D = MeshInstance3D.new()
+			rmi.mesh = rbm
+			rmi.material_override = _rim_mat
+			rmi.position = rd[1] as Vector3
+			n_root.add_child(rmi)
+
+	# Cozy stone walkway connector across the 2-tile meadow gap back toward player's plot
+	var step_mat: StandardMaterial3D = StandardMaterial3D.new()
+	step_mat.albedo_color = Color("#DDD1BC")
+	step_mat.roughness = 0.92
+	var step_box: BoxMesh = BoxMesh.new()
+	step_box.size = Vector3(1.15, 0.05, 1.15)
+	var gap_dir: Vector3 = (-offset).normalized()
+	for s_dist: float in [8.5, 9.5]:
+		var stone: MeshInstance3D = MeshInstance3D.new()
+		stone.mesh = step_box
+		stone.material_override = step_mat
+		stone.position = Vector3(gap_dir.x * s_dist, -0.04, gap_dir.z * s_dist)
+		if absf(gap_dir.x) > 0.5 and absf(gap_dir.z) > 0.5:
+			stone.visible = false
+		n_root.add_child(stone)
+
+	# Build local occupancy for auto-connecting fences/paths
+	var raw_objs: Variant = plot.get("placed_objects", [])
+	var objs: Array = raw_objs as Array if typeof(raw_objs) == TYPE_ARRAY else []
+	var n_occ: Dictionary = {}
+	var n_data: Dictionary = {}
+	for entry_v: Variant in objs:
+		if typeof(entry_v) != TYPE_DICTIONARY:
+			continue
+		var ed: Dictionary = entry_v as Dictionary
+		var iid: String = str(ed.get("item_id", ""))
+		if not ItemCatalog.has_item(iid):
+			continue
+		var uid: int = int(ed.get("uid", -1))
+		if uid >= 0:
+			n_data[uid] = ed
+		if int(ed.get("parked_garage_uid", -1)) < 0:
+			var fp: Vector2i = ItemCatalog.get_rotated_size(iid, posmod(int(ed.get("rot", 0)), 4))
+			for dx: int in range(fp.x):
+				for dz: int in range(fp.y):
+					n_occ[Vector2i(int(ed.get("gx", 0)) + dx, int(ed.get("gz", 0)) + dz)] = iid
+
+	var house_pos: Vector3 = Vector3.ZERO
+	var best_lv: int = 0
+
+	for entry_v: Variant in objs:
+		if typeof(entry_v) != TYPE_DICTIONARY:
+			continue
+		var ed: Dictionary = entry_v as Dictionary
+		var iid: String = str(ed.get("item_id", ""))
+		if not ItemCatalog.has_item(iid):
+			continue
+		var gx: int = int(ed.get("gx", 0))
+		var gz: int = int(ed.get("gz", 0))
+		var rot: int = posmod(int(ed.get("rot", 0)), 4)
+		var fp: Vector2i = ItemCatalog.get_rotated_size(iid, rot)
+		var local_pos: Vector3 = grid_to_world(gx, gz, fp)
+		var rot_y: float = float(rot) * (-PI * 0.5)
+		var model_path: String = str(ItemCatalog.get_item(iid).get("model", ""))
+
+		if ItemCatalog.is_auto_connect(iid):
+			var grp: String = ItemCatalog.get_auto_connect_group(iid)
+			var mask: int = 0
+			for bit_pair: Array in [[ItemCatalog.DIR_N, 0, -1], [ItemCatalog.DIR_E, 1, 0], [ItemCatalog.DIR_S, 0, 1], [ItemCatalog.DIR_W, -1, 0]]:
+				var nc: Vector2i = Vector2i(gx + int(bit_pair[1]), gz + int(bit_pair[2]))
+				if n_occ.has(nc) and ItemCatalog.get_auto_connect_group(str(n_occ[nc])) == grp:
+					mask |= int(bit_pair[0])
+			var fv: Dictionary = ItemCatalog.get_auto_connect_variant(grp, mask)
+			model_path = str(fv["model"])
+			rot_y = float(fv["rot_y"])
+
+		var g_uid: int = int(ed.get("parked_garage_uid", -1))
+		if g_uid >= 0 and n_data.has(g_uid):
+			var ged: Dictionary = n_data[g_uid] as Dictionary
+			var g_rot: int = posmod(int(ged.get("rot", 0)), 4)
+			var g_rot_y: float = float(g_rot) * (-PI * 0.5)
+			var g_center: Vector3 = grid_to_world(int(ged.get("gx", 0)), int(ged.get("gz", 0)), Vector2i(2, 2))
+			var g_fwd: Vector3 = Vector3(0.0, 0.0, 1.0).rotated(Vector3.UP, g_rot_y)
+			var shift: float = 0.0 if str(ed.get("park_mode", "half")) == "in" else 0.92
+			local_pos = g_center + g_fwd * shift
+			rot_y = g_rot_y
+
+		var scene: PackedScene = ItemCatalog.load_model_scene(model_path)
+		if scene == null:
+			continue
+		var holder: Node3D = Node3D.new()
+		holder.position = local_pos
+		n_root.add_child(holder)
+		var model: Node3D = scene.instantiate() as Node3D
+		model.rotation.y = rot_y
+		holder.add_child(model)
+		_register_glow_materials(model)
+		if ItemCatalog.is_color_editable(iid):
+			var pcol: String = str(ed.get("prime_color", ItemCatalog.get_default_prime_color(iid)))
+			_apply_house_prime_color(model, pcol, ItemCatalog.get_prime_color_mode(iid))
+
+		if iid.begins_with("cottage_"):
+			var lv: int = int(ItemCatalog.get_item(iid).get("level", 1))
+			if lv >= best_lv:
+				best_lv = lv
+				house_pos = local_pos
+
+		# Spawn habitat inhabitants in cozy static idle poses
+		if ed.has("inhabitant") and typeof(ed["inhabitant"]) == TYPE_DICTIONARY:
+			var inh: Dictionary = ed["inhabitant"] as Dictionary
+			var inh_pid: String = str(inh.get("pet_id", ""))
+			var inh_lv: int = max(1, int(inh.get("level", 1)))
+			if ItemCatalog.has_pet(inh_pid):
+				var p_info: Dictionary = ItemCatalog.get_pet_level_info(inh_pid, inh_lv)
+				var p_scene: PackedScene = ItemCatalog.load_model_scene(str(p_info.get("model", "")))
+				if p_scene != null:
+					var pm_node: Node3D = p_scene.instantiate() as Node3D
+					if iid == "cozy_pond":
+						pm_node.position = local_pos + Vector3(0.22, float(p_info.get("swim_y", 0.06)), 0.24)
+					elif iid == "garden_bed_lv1":
+						pm_node.position = local_pos + Vector3(0.0, 0.26, 0.0)
+					else:
+						pm_node.position = local_pos + Vector3(0.0, 0.0, 0.85).rotated(Vector3.UP, rot_y)
+					pm_node.rotation.y = rot_y
+					n_root.add_child(pm_node)
+
+	# Spawn up to 6 free-roaming friend pets neatly in front of their main house
+	var raw_pets: Variant = plot.get("adopted_pets", [])
+	var pet_arr: Array = raw_pets as Array if typeof(raw_pets) == TYPE_ARRAY else []
+	var raw_levels: Variant = plot.get("pet_levels", {})
+	var lvl_dict: Dictionary = raw_levels as Dictionary if typeof(raw_levels) == TYPE_DICTIONARY else {}
+	var pet_idx: int = 0
+	for pv: Variant in pet_arr:
+		if pet_idx >= 6:
+			break
+		var pid: String = str(pv)
+		if not ItemCatalog.has_pet(pid):
+			continue
+		var plv: int = max(1, int(lvl_dict.get(pid, 1)))
+		var pinfo: Dictionary = ItemCatalog.get_pet_level_info(pid, plv)
+		var psc: PackedScene = ItemCatalog.load_model_scene(str(pinfo.get("model", "")))
+		if psc != null:
+			var pnode: Node3D = psc.instantiate() as Node3D
+			var col_off: float = (float(pet_idx % 3) - 1.0) * 0.85
+			var row_off: float = 2.35 + float(floori(float(pet_idx) / 3.0)) * 0.78
+			pnode.position = house_pos + Vector3(col_off, 0.0, row_off)
+			pnode.rotation.y = deg_to_rad(25.0)
+			n_root.add_child(pnode)
+			pet_idx += 1
+
+	# Floating 3D nameplate right above the friend's main house!
+	var disp_name: String = str(plot.get("display_name", code))
+	var t_mins: int = max(0, int(plot.get("total_study_minutes", 0)))
+	var streak: int = max(0, int(plot.get("streak_days", 1)))
+	var label_txt: String = "%s\n%s · %dd" % [disp_name, _format_study_short(t_mins), streak]
+	var height_y: float = 4.65 if best_lv >= 3 else (4.15 if best_lv == 2 else 3.75)
+	n_root.add_child(_make_nameplate(label_txt, house_pos + Vector3(0.0, height_y, 0.0)))
 
 
 func _clear_world_contents() -> void:
@@ -1008,6 +1327,10 @@ func _clear_world_contents() -> void:
 	for pchild: Node in _pets_root.get_children():
 		pchild.queue_free()
 	_pet_actors.clear()
+	if _neighbors_root != null:
+		_own_nameplate = null
+		for nch: Node in _neighbors_root.get_children():
+			nch.queue_free()
 	_habitat_pets.clear()
 
 
@@ -1172,6 +1495,10 @@ func rebuild_pets_from_save() -> void:
 	for child: Node in _pets_root.get_children():
 		child.queue_free()
 	_pet_actors.clear()
+	if _neighbors_root != null:
+		_own_nameplate = null
+		for nch: Node in _neighbors_root.get_children():
+			nch.queue_free()
 	_habitat_pets.clear()
 
 	for pet_id: String in SaveManager.adopted_pets:
@@ -2737,6 +3064,8 @@ func _sync_save_placed() -> void:
 		arr.append(placed_data[uid_var])
 	SaveManager.placed_objects = arr
 	SaveManager.save_game()
+	if not showcase_mode:
+		CloudSync.schedule_push()
 
 
 func place_item_direct_for_test(item_id: String, gx: int, gz: int, rot: int = 0) -> int:

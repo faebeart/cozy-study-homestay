@@ -13,6 +13,12 @@ const DRAG_THRESHOLD_PX: float = 12.0
 var start_screen_orbit: bool = true
 var input_enabled: bool = false
 
+var _pan_min_x: float = -PAN_LIMIT
+var _pan_max_x: float = PAN_LIMIT
+var _pan_min_z: float = -PAN_LIMIT
+var _pan_max_z: float = PAN_LIMIT
+var _max_zoom: float = MAX_ZOOM
+
 var _target_pos: Vector3 = Vector3(0.0, 0.0, 0.0)
 var _target_zoom: float = DEFAULT_ZOOM
 var _current_zoom: float = DEFAULT_ZOOM
@@ -39,7 +45,7 @@ func _ready() -> void:
 	_camera.name = "MainCamera"
 	_camera.fov = 38.0
 	_camera.near = 0.8
-	_camera.far = 55.0
+	_camera.far = 110.0
 	_camera.current = true
 	add_child(_camera)
 	_apply_transform(true)
@@ -80,11 +86,22 @@ func set_start_screen_mode(active: bool) -> void:
 		_target_zoom = DEFAULT_ZOOM
 
 
+func set_pan_bounds(min_x: float, max_x: float, min_z: float, max_z: float, extra_zoom: float = MAX_ZOOM) -> void:
+	_pan_min_x = min_x
+	_pan_max_x = max_x
+	_pan_min_z = min_z
+	_pan_max_z = max_z
+	_max_zoom = maxf(MAX_ZOOM, extra_zoom)
+	_target_pos.x = clampf(_target_pos.x, _pan_min_x, _pan_max_x)
+	_target_pos.z = clampf(_target_pos.z, _pan_min_z, _pan_max_z)
+	_target_zoom = clampf(_target_zoom, MIN_ZOOM, _max_zoom)
+
+
 func focus_world_point(world_pos: Vector3, zoom: float = -1.0) -> void:
-	_target_pos.x = clampf(world_pos.x, -PAN_LIMIT, PAN_LIMIT)
-	_target_pos.z = clampf(world_pos.z, -PAN_LIMIT, PAN_LIMIT)
+	_target_pos.x = clampf(world_pos.x, _pan_min_x, _pan_max_x)
+	_target_pos.z = clampf(world_pos.z, _pan_min_z, _pan_max_z)
 	if zoom > 0.0:
-		_target_zoom = clampf(zoom, MIN_ZOOM, MAX_ZOOM)
+		_target_zoom = clampf(zoom, MIN_ZOOM, _max_zoom)
 
 
 func screen_to_ground(screen_pos: Vector2) -> Variant:
@@ -115,8 +132,8 @@ func _pan_by_screen_delta(delta_px: Vector2) -> void:
 	forward.y = 0.0
 	forward = forward.normalized()
 	var move: Vector3 = (-right * clamped_delta.x + forward * clamped_delta.y) * scale_factor
-	_target_pos.x = clampf(_target_pos.x + move.x, -PAN_LIMIT, PAN_LIMIT)
-	_target_pos.z = clampf(_target_pos.z + move.z, -PAN_LIMIT, PAN_LIMIT)
+	_target_pos.x = clampf(_target_pos.x + move.x, _pan_min_x, _pan_max_x)
+	_target_pos.z = clampf(_target_pos.z + move.z, _pan_min_z, _pan_max_z)
 
 
 func _unhandled_input(event: InputEvent) -> void:

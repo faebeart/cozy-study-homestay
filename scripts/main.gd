@@ -12,6 +12,7 @@ var _hud_margin: MarginContainer = null
 var _coins_lbl: Label = null
 var _streak_lbl: Label = null
 var _sound_btn: Button = null
+var _friends_btn: Button = null
 var _night_btn: Button = null
 var _bag_btn: Button = null
 var _focus_btn: Button = null
@@ -19,6 +20,7 @@ var _focus_cancel_btn: Button = null
 var _timer_modal: Control = null
 var _celebration: Control = null
 var _coin_modal: Control = null
+var _friends_modal: Control = null
 var _running_timer_bar: PanelContainer = null
 var _running_timer_icon: TextureRect = null
 var _running_time_lbl: Label = null
@@ -123,6 +125,22 @@ func _ready() -> void:
 	_ui_layer.add_child(_coin_modal)
 	_coin_modal.coupon_redeemed.connect(_on_coupon_redeemed)
 
+	_friends_modal = Control.new()
+	_friends_modal.name = "FriendsModal"
+	_friends_modal.set_script(load("res://scripts/friends_modal.gd"))
+	_ui_layer.add_child(_friends_modal)
+	_friends_modal.visit_requested.connect(func(code: String) -> void:
+		if _world.showcase_mode:
+			_exit_showcase_to_homestead()
+		if not _world.focus_neighbor(code):
+			_show_toast("Waiting for neighbor data…")
+	)
+	_friends_modal.visit_home_requested.connect(func() -> void:
+		if _world.showcase_mode:
+			_exit_showcase_to_homestead()
+		_world.iso_camera.focus_world_point(Vector3.ZERO, 13.0)
+	)
+
 	SaveManager.coins_changed.connect(_on_coins_changed)
 	SaveManager.inventory_changed.connect(_on_inventory_changed)
 	SaveManager.stats_changed.connect(_refresh_hud_stats)
@@ -211,6 +229,14 @@ func _build_hud() -> void:
 	top_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_sp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(top_sp)
+
+	_friends_btn = Button.new()
+	_friends_btn.text = ""
+	_friends_btn.custom_minimum_size = Vector2(44, 42)
+	CozyUITheme.style_button(_friends_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
+	CozyUITheme.set_button_icon(_friends_btn, "friends", 22)
+	_friends_btn.pressed.connect(_open_friends_modal)
+	top_bar.add_child(_friends_btn)
 
 	_sound_btn = Button.new()
 	_sound_btn.text = ""
@@ -561,6 +587,8 @@ func _show_start_screen() -> void:
 	_world.clear_selection()
 	if _timer_modal != null:
 		_timer_modal.visible = false
+	if _friends_modal != null:
+		_friends_modal.visible = false
 	_shop_panel.visible = false
 	_hud_root.visible = false
 	_start_screen.refresh_stats()
@@ -574,6 +602,8 @@ func _enter_showcase_map() -> void:
 	_hud_root.visible = true
 	if _timer_modal != null:
 		_timer_modal.visible = false
+	if _friends_modal != null:
+		_friends_modal.visible = false
 	_shop_panel.visible = false
 	_main_dock.visible = false
 	_select_bar.visible = false
@@ -1298,6 +1328,12 @@ func _open_coin_modal() -> void:
 	SoundManager.play_ui_tap()
 	if _coin_modal != null:
 		_coin_modal.open_modal()
+
+
+func _open_friends_modal() -> void:
+	SoundManager.play_ui_tap()
+	if _friends_modal != null:
+		_friends_modal.open_modal()
 
 
 func _on_coupon_redeemed(msg: String) -> void:

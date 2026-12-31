@@ -1,0 +1,346 @@
+extends Control
+
+signal closed()
+signal visit_requested(friend_code: String)
+signal visit_home_requested()
+
+var _name_input: LineEdit = null
+var _code_lbl: Label = null
+var _sync_lbl: Label = null
+var _add_input: LineEdit = null
+var _add_status_lbl: Label = null
+var _list_box: VBoxContainer = null
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	visible = false
+	_build_ui()
+	SaveManager.friends_changed.connect(_refresh_all)
+	CloudSync.sync_completed.connect(_on_sync_completed)
+	CloudSync.friends_refreshed.connect(_on_friends_refreshed)
+	CloudSync.friend_lookup_result.connect(_on_friend_lookup_result)
+
+
+func _build_ui() -> void:
+	var backdrop: ColorRect = ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color(0.14, 0.10, 0.06, 0.52)
+	backdrop.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			close_modal()
+		elif ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			close_modal()
+	)
+	add_child(backdrop)
+
+	var center: CenterContainer = CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
+
+	var card: PanelContainer = PanelContainer.new()
+	card.custom_minimum_size = Vector2(346, 0)
+	CozyUITheme.style_card(card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 18)
+	center.add_child(card)
+
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	card.add_child(vbox)
+
+	# Header
+	var header: HBoxContainer = HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	vbox.add_child(header)
+
+	header.add_child(CozyUITheme.make_icon_rect("friends", 24))
+	var title: Label = CozyUITheme.make_label("Neighborhood", 20, CozyUITheme.COL_WOOD_DARK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+
+	var close_btn: Button = Button.new()
+	close_btn.text = ""
+	close_btn.custom_minimum_size = Vector2(36, 36)
+	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 6, 4)
+	CozyUITheme.set_button_icon(close_btn, "close", 16)
+	close_btn.pressed.connect(close_modal)
+	header.add_child(close_btn)
+
+	# Your Homestead Profile Card
+	var prof_card: PanelContainer = PanelContainer.new()
+	prof_card.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF2CC"), CozyUITheme.COL_GOLD_DARK, 16, 2, 12, 10, false))
+	vbox.add_child(prof_card)
+
+	var pv: VBoxContainer = VBoxContainer.new()
+	pv.add_theme_constant_override("separation", 7)
+	prof_card.add_child(pv)
+
+	var name_row: HBoxContainer = HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 6)
+	pv.add_child(name_row)
+
+	_name_input = LineEdit.new()
+	_name_input.placeholder_text = "Your name…"
+	_name_input.max_length = 24
+	_name_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_name_input.custom_minimum_size = Vector2(0, 36)
+	_name_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 10, 1, 10, 5, false))
+	_name_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
+	_name_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
+	_name_input.add_theme_font_size_override("font_size", 14)
+	_name_input.text_submitted.connect(func(_t: String) -> void: _on_save_name_pressed())
+	name_row.add_child(_name_input)
+
+	var save_name_btn: Button = Button.new()
+	save_name_btn.text = "Save"
+	save_name_btn.custom_minimum_size = Vector2(64, 36)
+	CozyUITheme.style_button(save_name_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 13, 10, 4)
+	save_name_btn.pressed.connect(_on_save_name_pressed)
+	name_row.add_child(save_name_btn)
+
+	var code_row: HBoxContainer = HBoxContainer.new()
+	code_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	code_row.add_theme_constant_override("separation", 8)
+	pv.add_child(code_row)
+
+	_code_lbl = CozyUITheme.make_label("Code: ------", 15, CozyUITheme.COL_WOOD_DARK)
+	_code_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	code_row.add_child(_code_lbl)
+
+	var copy_btn: Button = Button.new()
+	copy_btn.text = "Copy"
+	copy_btn.custom_minimum_size = Vector2(68, 30)
+	CozyUITheme.style_button(copy_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 10, 12, 10, 3)
+	copy_btn.pressed.connect(_on_copy_code_pressed)
+	code_row.add_child(copy_btn)
+
+	_sync_lbl = CozyUITheme.make_label("Sync ready", 11, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	pv.add_child(_sync_lbl)
+
+	# Add Friend row
+	var add_row: HBoxContainer = HBoxContainer.new()
+	add_row.add_theme_constant_override("separation", 6)
+	vbox.add_child(add_row)
+
+	_add_input = LineEdit.new()
+	_add_input.placeholder_text = "Enter friend's code…"
+	_add_input.max_length = 12
+	_add_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_add_input.custom_minimum_size = Vector2(0, 38)
+	_add_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 10, 2, 10, 5, false))
+	_add_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
+	_add_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
+	_add_input.add_theme_font_size_override("font_size", 14)
+	_add_input.text_submitted.connect(func(_t: String) -> void: _on_add_friend_pressed())
+	add_row.add_child(_add_input)
+
+	var add_btn: Button = Button.new()
+	add_btn.text = "Add"
+	add_btn.custom_minimum_size = Vector2(66, 38)
+	CozyUITheme.style_button(add_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 10, 14, 12, 4)
+	add_btn.pressed.connect(_on_add_friend_pressed)
+	add_row.add_child(add_btn)
+
+	_add_status_lbl = CozyUITheme.make_label("", 12, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_add_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_add_status_lbl.visible = false
+	vbox.add_child(_add_status_lbl)
+
+	# Scrollable neighbors list
+	var scroll: ScrollContainer = ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(0, 152)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vbox.add_child(scroll)
+
+	_list_box = VBoxContainer.new()
+	_list_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list_box.add_theme_constant_override("separation", 7)
+	scroll.add_child(_list_box)
+
+	# Bottom quick buttons
+	var bot_row: HBoxContainer = HBoxContainer.new()
+	bot_row.add_theme_constant_override("separation", 8)
+	vbox.add_child(bot_row)
+
+	var home_btn: Button = Button.new()
+	home_btn.text = "My Home"
+	home_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	home_btn.custom_minimum_size = Vector2(0, 38)
+	CozyUITheme.style_button(home_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 13, 10, 6)
+	CozyUITheme.set_button_icon(home_btn, "home", 16)
+	home_btn.pressed.connect(func() -> void:
+		SoundManager.play_ui_tap()
+		close_modal()
+		visit_home_requested.emit()
+	)
+	bot_row.add_child(home_btn)
+
+	var refresh_btn: Button = Button.new()
+	refresh_btn.text = "Refresh All"
+	refresh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	refresh_btn.custom_minimum_size = Vector2(0, 38)
+	CozyUITheme.style_button(refresh_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 6)
+	refresh_btn.pressed.connect(func() -> void:
+		SoundManager.play_ui_tap()
+		if _sync_lbl != null:
+			_sync_lbl.text = "Refreshing…"
+		CloudSync.push_now()
+		CloudSync.fetch_all_friends()
+	)
+	bot_row.add_child(refresh_btn)
+
+
+func open_modal() -> void:
+	_refresh_all()
+	if _name_input != null:
+		_name_input.text = SaveManager.display_name
+	if _add_status_lbl != null:
+		_add_status_lbl.visible = false
+	visible = true
+	CloudSync.fetch_all_friends()
+
+
+func close_modal() -> void:
+	if visible:
+		SoundManager.play_ui_close()
+	visible = false
+	closed.emit()
+
+
+func _format_study_time(total_mins: int) -> String:
+	if total_mins < 60:
+		return "%dm" % total_mins
+	var hrs: int = floori(float(total_mins) / 60.0)
+	var rem: int = total_mins % 60
+	return ("%dh" % hrs) if rem == 0 else ("%dh %dm" % [hrs, rem])
+
+
+func _refresh_all() -> void:
+	if _code_lbl != null:
+		_code_lbl.text = "Your Code: %s" % SaveManager.friend_code
+	if _sync_lbl != null:
+		_sync_lbl.text = CloudSync.last_sync_status
+	if _list_box == null:
+		return
+	for ch: Node in _list_box.get_children():
+		ch.queue_free()
+
+	if SaveManager.friend_codes.is_empty():
+		var empty_lbl: Label = CozyUITheme.make_label(
+			"No neighbors yet!\nShare your code or add a friend's code above.",
+			13,
+			CozyUITheme.COL_WOOD_MUTED,
+			HORIZONTAL_ALIGNMENT_CENTER
+		)
+		empty_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_list_box.add_child(empty_lbl)
+		return
+
+	for code: String in SaveManager.friend_codes:
+		var plot: Dictionary = SaveManager.friend_cache.get(code, {}) as Dictionary
+		var nm: String = str(plot.get("display_name", code))
+		var mins: int = int(plot.get("total_study_minutes", 0))
+		var st: int = int(plot.get("streak_days", 1))
+
+		var row_card: PanelContainer = PanelContainer.new()
+		row_card.add_theme_stylebox_override("panel", CozyUITheme.make_box(Color("#FFF8EB"), Color("#D8C1A0"), 12, 2, 10, 7, false))
+		_list_box.add_child(row_card)
+
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row_card.add_child(row)
+
+		var txt_v: VBoxContainer = VBoxContainer.new()
+		txt_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		txt_v.add_theme_constant_override("separation", 1)
+		row.add_child(txt_v)
+
+		txt_v.add_child(CozyUITheme.make_label(nm, 14, CozyUITheme.COL_WOOD_DARK))
+		var sub: String = "%s · %dd streak · %s" % [_format_study_time(mins), st, code] if not plot.is_empty() else ("%s · Loading…" % code)
+		txt_v.add_child(CozyUITheme.make_label(sub, 11, CozyUITheme.COL_WOOD_MUTED))
+
+		var visit_btn: Button = Button.new()
+		visit_btn.text = "Visit"
+		visit_btn.custom_minimum_size = Vector2(58, 32)
+		CozyUITheme.style_button(visit_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 12, 8, 3)
+		visit_btn.pressed.connect(func() -> void:
+			SoundManager.play_ui_tap()
+			close_modal()
+			visit_requested.emit(code)
+		)
+		row.add_child(visit_btn)
+
+		var rm_btn: Button = Button.new()
+		rm_btn.text = ""
+		rm_btn.custom_minimum_size = Vector2(30, 32)
+		CozyUITheme.style_button(rm_btn, CozyUITheme.COL_CREAM_DARK, Color("#F2CBC6"), CozyUITheme.COL_DANGER, Color("#D8C1A0"), 10, 12, 4, 3)
+		CozyUITheme.set_button_icon(rm_btn, "close", 13)
+		rm_btn.pressed.connect(func() -> void:
+			SoundManager.play_ui_close()
+			SaveManager.remove_friend_code(code)
+		)
+		row.add_child(rm_btn)
+
+
+func _on_save_name_pressed() -> void:
+	if _name_input == null:
+		return
+	var nm: String = _name_input.text.strip_edges()
+	if nm.is_empty():
+		SoundManager.play_error()
+		return
+	SaveManager.set_display_name(nm)
+	SoundManager.play_ui_tap()
+	if _sync_lbl != null:
+		_sync_lbl.text = "Saving & syncing…"
+	CloudSync.push_now()
+
+
+func _on_copy_code_pressed() -> void:
+	var code: String = SaveManager.friend_code
+	DisplayServer.clipboard_set(code)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("navigator.clipboard && navigator.clipboard.writeText('%s').catch(function(){})" % code)
+	SoundManager.play_coin_ping(1.08)
+	if _sync_lbl != null:
+		_sync_lbl.text = "Copied %s!" % code
+
+
+func _on_add_friend_pressed() -> void:
+	if _add_input == null:
+		return
+	var raw: String = _add_input.text
+	if _add_status_lbl != null:
+		_add_status_lbl.text = "Looking up homestead…"
+		_add_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+		_add_status_lbl.visible = true
+	SoundManager.play_ui_tap()
+	CloudSync.add_friend_by_code(raw)
+
+
+func _on_sync_completed(ok: bool, msg: String) -> void:
+	if _sync_lbl != null:
+		_sync_lbl.text = msg
+		_sync_lbl.add_theme_color_override("font_color", CozyUITheme.COL_SAGE if ok else CozyUITheme.COL_DANGER)
+
+
+func _on_friends_refreshed(ok: bool) -> void:
+	if visible:
+		_refresh_all()
+		if _sync_lbl != null:
+			_sync_lbl.text = "Neighbors updated ✓" if ok else "Offline — showing cached plots"
+
+
+func _on_friend_lookup_result(ok: bool, _code: String, msg: String) -> void:
+	if _add_status_lbl != null:
+		_add_status_lbl.text = msg
+		_add_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_SAGE if ok else CozyUITheme.COL_DANGER)
+		_add_status_lbl.visible = true
+	if ok:
+		SoundManager.play_upgrade()
+		if _add_input != null:
+			_add_input.text = ""
+		_refresh_all()
+	else:
+		SoundManager.play_error()

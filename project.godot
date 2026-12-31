@@ -23,6 +23,7 @@ boot_splash/show_image=false
 ItemCatalog="*res://scripts/item_catalog.gd"
 SaveManager="*res://scripts/save_manager.gd"
 SoundManager="*res://scripts/sound_manager.gd"
+CloudSync="*res://scripts/cloud_sync.gd"
 
 [audio]
 

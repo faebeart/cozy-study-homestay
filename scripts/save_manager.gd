@@ -6,8 +6,11 @@ signal stats_changed()
 signal pets_changed()
 signal night_mode_changed(is_night: bool)
 signal audio_settings_changed()
+signal friends_changed()
 
 const DEFAULT_SAVE_PATH: String = "user://homestead_save.json"
+const MAX_FRIENDS: int = 8
+const FRIEND_CODE_CHARS: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 var save_path: String = DEFAULT_SAVE_PATH
 var INFINITE_COINS_TEST_MODE: bool = false
@@ -24,6 +27,11 @@ var is_night: bool = false
 var sound_enabled: bool = true
 var ambience_mode: String = "nature" # "nature", "rain", "fireplace", "off"
 var notify_enabled: bool = true
+var friend_code: String = ""
+var edit_token: String = ""
+var display_name: String = ""
+var friend_codes: Array[String] = []
+var friend_cache: Dictionary = {} # friend_code -> plot dict
 var next_uid: int = 2
 var active_timer: Dictionary = {
 	"running": false,
@@ -84,6 +92,7 @@ func load_game(custom_path: String = "") -> void:
 		save_path = custom_path
 	if not FileAccess.file_exists(save_path):
 		_init_default_state()
+		_ensure_social_identity()
 		save_game()
 		_emit_all()
 		return
@@ -121,7 +130,26 @@ func load_game(custom_path: String = "") -> void:
 	else:
 		ambience_mode = "nature"
 	notify_enabled = bool(d.get("notify_enabled", true))
+	friend_code = str(d.get("friend_code", "")).strip_edges().to_upper()
+	edit_token = str(d.get("edit_token", "")).strip_edges()
+	display_name = str(d.get("display_name", "")).strip_edges()
+	friend_codes = []
+	var raw_fc: Variant = d.get("friend_codes", [])
+	if typeof(raw_fc) == TYPE_ARRAY:
+		for c_var: Variant in (raw_fc as Array):
+			var cs: String = str(c_var).strip_edges().to_upper()
+			if cs.length() >= 4 and cs != friend_code and not friend_codes.has(cs) and friend_codes.size() < MAX_FRIENDS:
+				friend_codes.append(cs)
+	friend_cache = {}
+	var raw_fcache: Variant = d.get("friend_cache", {})
+	if typeof(raw_fcache) == TYPE_DICTIONARY:
+		var fcd: Dictionary = raw_fcache as Dictionary
+		for fk: Variant in fcd.keys():
+			var fks: String = str(fk).strip_edges().to_upper()
+			if friend_codes.has(fks) and typeof(fcd[fk]) == TYPE_DICTIONARY:
+				friend_cache[fks] = fcd[fk] as Dictionary
 	next_uid = int(d.get("next_uid", 2))
+	_ensure_social_identity()
 
 	inventory = {}
 	var raw_inv: Variant = d.get("inventory", {})
@@ -265,6 +293,11 @@ func save_game() -> void:
 		"sound_enabled": sound_enabled,
 		"ambience_mode": ambience_mode,
 		"notify_enabled": notify_enabled,
+		"friend_code": friend_code,
+		"edit_token": edit_token,
+		"display_name": display_name,
+		"friend_codes": friend_codes,
+		"friend_cache": friend_cache,
 		"next_uid": next_uid,
 		"active_timer": active_timer,
 		"pending_celebration": pending_celebration,
@@ -276,9 +309,75 @@ func save_game() -> void:
 
 
 func reset_save() -> void:
+	var keep_code: String = friend_code
+	var keep_tok: String = edit_token
+	var keep_name: String = display_name
+	var keep_friends: Array[String] = friend_codes.duplicate()
+	var keep_cache: Dictionary = friend_cache.duplicate(true)
 	_init_default_state()
+	friend_code = keep_code
+	edit_token = keep_tok
+	display_name = keep_name
+	friend_codes = keep_friends
+	friend_cache = keep_cache
+	_ensure_social_identity()
 	save_game()
 	_emit_all()
+
+
+func _ensure_social_identity() -> void:
+	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
+	rng.randomize()
+	if friend_code.length() < 4:
+		var out: String = ""
+		for _i: int in range(6):
+			out += FRIEND_CODE_CHARS[rng.randi_range(0, FRIEND_CODE_CHARS.length() - 1)]
+		friend_code = out
+	if edit_token.length() < 16:
+		var tok: String = ""
+		var pool: String = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+		for _i: int in range(28):
+			tok += pool[rng.randi_range(0, pool.length() - 1)]
+		edit_token = tok
+
+
+func set_display_name(nm: String) -> void:
+	var clean: String = nm.strip_edges()
+	if clean.length() > 24:
+		clean = clean.substr(0, 24)
+	display_name = clean
+	save_game()
+	friends_changed.emit()
+
+
+func add_friend_code(code: String, plot_data: Dictionary = {}) -> bool:
+	var clean: String = code.strip_edges().to_upper()
+	if clean.length() < 4 or clean == friend_code or friend_codes.size() >= MAX_FRIENDS:
+		return false
+	if not friend_codes.has(clean):
+		friend_codes.append(clean)
+	if not plot_data.is_empty():
+		friend_cache[clean] = plot_data
+	save_game()
+	friends_changed.emit()
+	return true
+
+
+func remove_friend_code(code: String) -> void:
+	var clean: String = code.strip_edges().to_upper()
+	friend_codes.erase(clean)
+	friend_cache.erase(clean)
+	save_game()
+	friends_changed.emit()
+
+
+func update_friend_cache(code: String, plot_data: Dictionary, persist: bool = true) -> void:
+	var clean: String = code.strip_edges().to_upper()
+	if clean.is_empty():
+		return
+	friend_cache[clean] = plot_data
+	if persist:
+		save_game()
 
 
 func get_coins_display() -> String:
@@ -581,3 +680,4 @@ func _emit_all() -> void:
 	pets_changed.emit()
 	night_mode_changed.emit(is_night)
 	audio_settings_changed.emit()
+	friends_changed.emit()
