@@ -220,7 +220,7 @@ func _build_hud() -> void:
 	top_bar.add_theme_constant_override("separation", 8)
 	outer_v.add_child(top_bar)
 
-	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF3CC"), CozyUITheme.COL_GOLD_DARK, 15, 18, 11, 5)
+	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF3CC"), CozyUITheme.COL_GOLD_DARK, 16, 20, 12, 6)
 	_coins_lbl = c_data["label"] as Label
 	var c_pill: PanelContainer = c_data["panel"] as PanelContainer
 	c_pill.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -236,7 +236,7 @@ func _build_hud() -> void:
 	)
 	top_bar.add_child(c_pill)
 
-	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE6D8"), CozyUITheme.COL_TERRACOTTA, 15, 18, 11, 5)
+	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE6D8"), CozyUITheme.COL_TERRACOTTA, 16, 20, 12, 6)
 	_streak_lbl = s_data["label"] as Label
 	top_bar.add_child(s_data["panel"] as PanelContainer)
 
@@ -246,34 +246,22 @@ func _build_hud() -> void:
 	top_bar.add_child(top_sp)
 
 	_friends_btn = Button.new()
-	_friends_btn.text = ""
-	_friends_btn.custom_minimum_size = Vector2(48, 46)
-	CozyUITheme.style_button(_friends_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
-	CozyUITheme.set_button_icon(_friends_btn, "friends", 24)
+	CozyUITheme.style_icon_button(_friends_btn, "friends", CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_BORDER, 50, 50, 24, 25)
 	_friends_btn.pressed.connect(_open_friends_modal)
 	top_bar.add_child(_friends_btn)
 
 	_sound_btn = Button.new()
-	_sound_btn.text = ""
-	_sound_btn.custom_minimum_size = Vector2(48, 46)
-	CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
-	CozyUITheme.set_button_icon(_sound_btn, "sound_on", 24)
+	CozyUITheme.style_icon_button(_sound_btn, "sound_on", CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_BORDER, 50, 50, 24, 25)
 	_sound_btn.pressed.connect(_on_sound_toggle_pressed)
 	top_bar.add_child(_sound_btn)
 
 	_night_btn = Button.new()
-	_night_btn.text = ""
-	_night_btn.custom_minimum_size = Vector2(48, 46)
-	CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
-	CozyUITheme.set_button_icon(_night_btn, "moon", 24)
+	CozyUITheme.style_icon_button(_night_btn, "moon", CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_BORDER, 50, 50, 24, 25)
 	_night_btn.pressed.connect(_on_night_toggle_pressed)
 	top_bar.add_child(_night_btn)
 
 	var menu_btn: Button = Button.new()
-	menu_btn.text = ""
-	menu_btn.custom_minimum_size = Vector2(48, 46)
-	CozyUITheme.style_button(menu_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 23, 16, 10, 6)
-	CozyUITheme.set_button_icon(menu_btn, "home", 24)
+	CozyUITheme.style_icon_button(menu_btn, "home", CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_BORDER, 50, 50, 24, 25)
 	menu_btn.pressed.connect(_show_start_screen)
 	top_bar.add_child(menu_btn)
 
@@ -326,9 +314,9 @@ func _build_hud() -> void:
 
 	_running_cancel_btn = Button.new()
 	_running_cancel_btn.text = "Stop"
-	_running_cancel_btn.custom_minimum_size = Vector2(74, 42)
-	CozyUITheme.style_button(_running_cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 14, 14, 10, 6)
-	CozyUITheme.set_button_icon(_running_cancel_btn, "close_white", 14)
+	_running_cancel_btn.custom_minimum_size = Vector2(84, 46)
+	CozyUITheme.style_button(_running_cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 14, 15, 12, 6)
+	CozyUITheme.set_button_icon(_running_cancel_btn, "close_white", 16)
 	_running_cancel_btn.pressed.connect(func() -> void: _timer.cancel_session())
 	rt_top.add_child(_running_cancel_btn)
 
@@ -374,27 +362,27 @@ func _build_hud() -> void:
 	_select_upgrade_btn = Button.new()
 	_select_upgrade_btn.text = "Upgrade Lv.2 · 2 Coins"
 	_select_upgrade_btn.visible = false
-	_select_upgrade_btn.custom_minimum_size = Vector2(0, 40)
-	CozyUITheme.style_button(_select_upgrade_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 12, 6)
-	CozyUITheme.set_button_icon(_select_upgrade_btn, "arrow_up", 16)
+	_select_upgrade_btn.custom_minimum_size = Vector2(0, 46)
+	CozyUITheme.style_button(_select_upgrade_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 15, 12, 7)
+	CozyUITheme.set_button_icon(_select_upgrade_btn, "arrow_up", 18)
 	_select_upgrade_btn.pressed.connect(_on_upgrade_selected_pressed)
 	sv.add_child(_select_upgrade_btn)
 
 	_select_downgrade_btn = Button.new()
 	_select_downgrade_btn.text = "Downgrade to Lv.1"
 	_select_downgrade_btn.visible = false
-	_select_downgrade_btn.custom_minimum_size = Vector2(0, 34)
-	CozyUITheme.style_button(_select_downgrade_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 12, 10, 4)
-	CozyUITheme.set_button_icon(_select_downgrade_btn, "arrow_down", 15)
+	_select_downgrade_btn.custom_minimum_size = Vector2(0, 40)
+	CozyUITheme.style_button(_select_downgrade_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 14, 10, 6)
+	CozyUITheme.set_button_icon(_select_downgrade_btn, "arrow_down", 16)
 	_select_downgrade_btn.pressed.connect(_on_downgrade_selected_pressed)
 	sv.add_child(_select_downgrade_btn)
 
 	_select_park_btn = Button.new()
 	_select_park_btn.text = "Slide Fully Inside"
 	_select_park_btn.visible = false
-	_select_park_btn.custom_minimum_size = Vector2(0, 38)
-	CozyUITheme.style_button(_select_park_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 6)
-	CozyUITheme.set_button_icon(_select_park_btn, "car", 18)
+	_select_park_btn.custom_minimum_size = Vector2(0, 44)
+	CozyUITheme.style_button(_select_park_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 12, 7)
+	CozyUITheme.set_button_icon(_select_park_btn, "car", 20)
 	_select_park_btn.pressed.connect(_on_toggle_park_pressed)
 	sv.add_child(_select_park_btn)
 
@@ -415,8 +403,8 @@ func _build_hud() -> void:
 		var cbtn: Button = Button.new()
 		cbtn.text = ""
 		cbtn.tooltip_text = str(cinfo["name"])
-		cbtn.custom_minimum_size = Vector2(30, 30)
-		CozyUITheme.style_button(cbtn, col, col.lightened(0.12), Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 15, 12, 0, 0)
+		cbtn.custom_minimum_size = Vector2(36, 36)
+		CozyUITheme.style_button(cbtn, col, col.lightened(0.12), Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 18, 12, 0, 0)
 		cbtn.pressed.connect(_on_prime_color_pressed.bind(ck))
 		_select_color_row.add_child(cbtn)
 		_select_color_btns[ck] = cbtn
@@ -428,33 +416,33 @@ func _build_hud() -> void:
 
 	_select_move_btn = Button.new()
 	_select_move_btn.text = "Move"
+	_select_move_btn.custom_minimum_size = Vector2(0, 44)
 	_select_move_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_select_move_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 13, 10, 7)
-	CozyUITheme.set_button_icon(_select_move_btn, "move", 16)
+	CozyUITheme.style_button(_select_move_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 14, 14, 10, 7)
+	CozyUITheme.set_button_icon(_select_move_btn, "move", 18)
 	_select_move_btn.pressed.connect(_on_move_selected_pressed)
 	s_btns.add_child(_select_move_btn)
 
 	_select_rotate_btn = Button.new()
 	_select_rotate_btn.text = "Rotate"
+	_select_rotate_btn.custom_minimum_size = Vector2(0, 44)
 	_select_rotate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_select_rotate_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 13, 10, 7)
-	CozyUITheme.set_button_icon(_select_rotate_btn, "rotate", 16)
+	CozyUITheme.style_button(_select_rotate_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 14, 14, 10, 7)
+	CozyUITheme.set_button_icon(_select_rotate_btn, "rotate", 18)
 	_select_rotate_btn.pressed.connect(_on_rotate_selected_pressed)
 	s_btns.add_child(_select_rotate_btn)
 
 	_select_store_btn = Button.new()
 	_select_store_btn.text = "Store"
+	_select_store_btn.custom_minimum_size = Vector2(0, 44)
 	_select_store_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_select_store_btn, CozyUITheme.COL_SLATE, CozyUITheme.COL_SLATE.lightened(0.08), Color.WHITE, Color("#566673"), 12, 13, 10, 7)
-	CozyUITheme.set_button_icon(_select_store_btn, "store", 16)
+	CozyUITheme.style_button(_select_store_btn, CozyUITheme.COL_SLATE, CozyUITheme.COL_SLATE.lightened(0.08), Color.WHITE, Color("#566673"), 14, 14, 10, 7)
+	CozyUITheme.set_button_icon(_select_store_btn, "store", 18)
 	_select_store_btn.pressed.connect(_on_store_selected_pressed)
 	s_btns.add_child(_select_store_btn)
 
 	var sc_btn: Button = Button.new()
-	sc_btn.text = ""
-	sc_btn.custom_minimum_size = Vector2(38, 36)
-	CozyUITheme.style_button(sc_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 8, 7)
-	CozyUITheme.set_button_icon(sc_btn, "close", 15)
+	CozyUITheme.style_icon_button(sc_btn, "close", CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_BORDER, 44, 44, 18, 14)
 	sc_btn.pressed.connect(func() -> void:
 		SoundManager.play_ui_close()
 		_selected_pet_id = ""
@@ -481,19 +469,19 @@ func _build_hud() -> void:
 
 	var cancel_btn: Button = Button.new()
 	cancel_btn.text = "Cancel"
-	cancel_btn.custom_minimum_size = Vector2(0, 48)
+	cancel_btn.custom_minimum_size = Vector2(0, 54)
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 16, 15, 12, 8)
-	CozyUITheme.set_button_icon(cancel_btn, "close_white", 16)
+	CozyUITheme.style_button(cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 16, 16, 12, 8)
+	CozyUITheme.set_button_icon(cancel_btn, "close_white", 20)
 	cancel_btn.pressed.connect(_on_place_cancel_pressed)
 	p_btns.add_child(cancel_btn)
 
 	_place_rotate_btn = Button.new()
 	_place_rotate_btn.text = "Rotate"
-	_place_rotate_btn.custom_minimum_size = Vector2(0, 48)
+	_place_rotate_btn.custom_minimum_size = Vector2(0, 54)
 	_place_rotate_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_place_rotate_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 16, 15, 12, 8)
-	CozyUITheme.set_button_icon(_place_rotate_btn, "rotate", 18)
+	CozyUITheme.style_button(_place_rotate_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 16, 16, 12, 8)
+	CozyUITheme.set_button_icon(_place_rotate_btn, "rotate", 20)
 	_place_rotate_btn.pressed.connect(func() -> void:
 		SoundManager.play_rotate()
 		_world.rotate_ghost()
@@ -502,10 +490,10 @@ func _build_hud() -> void:
 
 	_place_confirm_btn = Button.new()
 	_place_confirm_btn.text = "Place"
-	_place_confirm_btn.custom_minimum_size = Vector2(0, 48)
+	_place_confirm_btn.custom_minimum_size = Vector2(0, 54)
 	_place_confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_place_confirm_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 16, 15, 12, 8)
-	CozyUITheme.set_button_icon(_place_confirm_btn, "check", 18)
+	CozyUITheme.style_button(_place_confirm_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 16, 16, 12, 8)
+	CozyUITheme.set_button_icon(_place_confirm_btn, "check", 20)
 	_place_confirm_btn.pressed.connect(_on_place_confirm_pressed)
 	p_btns.add_child(_place_confirm_btn)
 
@@ -527,9 +515,9 @@ func _build_hud() -> void:
 
 	var sh_back_btn: Button = Button.new()
 	sh_back_btn.text = "My Homestead"
-	sh_back_btn.custom_minimum_size = Vector2(0, 40)
-	CozyUITheme.style_button(sh_back_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 14, 13, 14, 6)
-	CozyUITheme.set_button_icon(sh_back_btn, "home", 16)
+	sh_back_btn.custom_minimum_size = Vector2(0, 46)
+	CozyUITheme.style_button(sh_back_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 14, 15, 14, 7)
+	CozyUITheme.set_button_icon(sh_back_btn, "home", 18)
 	sh_back_btn.pressed.connect(_exit_showcase_to_homestead)
 	sh_row.add_child(sh_back_btn)
 
@@ -540,10 +528,10 @@ func _build_hud() -> void:
 
 	var shop_btn: Button = Button.new()
 	shop_btn.text = "Shop"
-	shop_btn.custom_minimum_size = Vector2(0, 52)
+	shop_btn.custom_minimum_size = Vector2(0, 56)
 	shop_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(shop_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 15, 8, 8)
-	CozyUITheme.set_button_icon(shop_btn, "shop", 20)
+	CozyUITheme.style_button(shop_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 16, 10, 8)
+	CozyUITheme.set_button_icon(shop_btn, "shop", 22)
 	shop_btn.pressed.connect(func() -> void:
 		if _timer_modal != null:
 			_timer_modal.visible = false
@@ -555,29 +543,26 @@ func _build_hud() -> void:
 
 	_focus_btn = Button.new()
 	_focus_btn.text = "Study Timer"
-	_focus_btn.custom_minimum_size = Vector2(0, 52)
+	_focus_btn.custom_minimum_size = Vector2(0, 56)
 	_focus_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_focus_btn.size_flags_stretch_ratio = 1.25
-	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 15, 8, 8)
-	CozyUITheme.set_button_icon(_focus_btn, "timer", 20)
+	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 16, 10, 8)
+	CozyUITheme.set_button_icon(_focus_btn, "timer", 22)
 	_focus_btn.pressed.connect(_on_focus_button_pressed)
 	_main_dock.add_child(_focus_btn)
 
 	_focus_cancel_btn = Button.new()
-	_focus_cancel_btn.text = ""
 	_focus_cancel_btn.visible = false
-	_focus_cancel_btn.custom_minimum_size = Vector2(44, 52)
-	CozyUITheme.style_button(_focus_cancel_btn, CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color.WHITE, Color("#8E312B"), 16, 15, 6, 8)
-	CozyUITheme.set_button_icon(_focus_cancel_btn, "close_white", 16)
+	CozyUITheme.style_icon_button(_focus_cancel_btn, "close_white", CozyUITheme.COL_DANGER, CozyUITheme.COL_DANGER.lightened(0.08), Color("#8E312B"), 56, 56, 20, 18, Color.WHITE)
 	_focus_cancel_btn.pressed.connect(func() -> void: _timer.cancel_session())
 	_main_dock.add_child(_focus_cancel_btn)
 
 	_bag_btn = Button.new()
 	_bag_btn.text = "Bag"
-	_bag_btn.custom_minimum_size = Vector2(0, 52)
+	_bag_btn.custom_minimum_size = Vector2(0, 56)
 	_bag_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyUITheme.style_button(_bag_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 8, 8)
-	CozyUITheme.set_button_icon(_bag_btn, "bag", 20)
+	CozyUITheme.style_button(_bag_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 16, 10, 8)
+	CozyUITheme.set_button_icon(_bag_btn, "bag", 22)
 	_bag_btn.pressed.connect(func() -> void:
 		if _timer_modal != null:
 			_timer_modal.visible = false
@@ -685,11 +670,9 @@ func _refresh_sound_button() -> void:
 	if _sound_btn == null:
 		return
 	if SaveManager.sound_enabled:
-		CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
-		CozyUITheme.set_button_icon(_sound_btn, "sound_on", 22)
+		CozyUITheme.style_icon_button(_sound_btn, "sound_on", CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_BORDER, 50, 50, 24, 25)
 	else:
-		CozyUITheme.style_button(_sound_btn, CozyUITheme.COL_CREAM_DARK, Color("#E3D4B8"), CozyUITheme.COL_WOOD_MUTED, Color("#9B8976"), 21, 16, 10, 6)
-		CozyUITheme.set_button_icon(_sound_btn, "sound_off", 22)
+		CozyUITheme.style_icon_button(_sound_btn, "sound_off", CozyUITheme.COL_CREAM_DARK, Color("#E3D4B8"), Color("#9B8976"), 50, 50, 24, 25, CozyUITheme.COL_WOOD_MUTED)
 
 
 func _on_night_toggle_pressed() -> void:
@@ -705,13 +688,9 @@ func _refresh_night_button() -> void:
 	if _night_btn == null:
 		return
 	if SaveManager.is_night:
-		_night_btn.text = ""
-		CozyUITheme.style_button(_night_btn, Color("#24345C"), Color("#32477A"), Color("#FFE97A"), Color("#6C86C4"), 21, 16, 10, 6)
-		CozyUITheme.set_button_icon(_night_btn, "sun", 22)
+		CozyUITheme.style_icon_button(_night_btn, "sun", Color("#24345C"), Color("#32477A"), Color("#6C86C4"), 50, 50, 24, 25, Color("#FFE97A"))
 	else:
-		_night_btn.text = ""
-		CozyUITheme.style_button(_night_btn, CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 21, 16, 10, 6)
-		CozyUITheme.set_button_icon(_night_btn, "moon", 22)
+		CozyUITheme.style_icon_button(_night_btn, "moon", CozyUITheme.COL_CREAM, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_BORDER, 50, 50, 24, 25)
 
 
 func _on_pet_adopted(pet_id: String) -> void:
@@ -1087,8 +1066,8 @@ func _refresh_selection_ui() -> void:
 			var col: Color = (ItemCatalog.HOUSE_PRIME_COLORS[ck] as Dictionary)["color"] as Color
 			var bcol: Color = CozyUITheme.COL_WOOD_DARK if ck == active_ck else Color(1, 1, 1, 0.7)
 			var bw: int = 3 if ck == active_ck else 2
-			cbtn.add_theme_stylebox_override("normal", CozyUITheme.make_box(col, bcol, 15, bw, 0, 0, false))
-			cbtn.add_theme_stylebox_override("hover", CozyUITheme.make_box(col.lightened(0.12), bcol, 15, bw, 0, 0, false))
+			cbtn.add_theme_stylebox_override("normal", CozyUITheme.make_box(col, bcol, 18, bw, 0, 0, false))
+			cbtn.add_theme_stylebox_override("hover", CozyUITheme.make_box(col.lightened(0.12), bcol, 18, bw, 0, 0, false))
 
 	_refresh_habitat_box()
 
@@ -1128,9 +1107,9 @@ func _refresh_habitat_box() -> void:
 				bbtn.text = ("%s · %d" % [str(short_names.get(pid, "Dog")), dcost]) if has_lv else ("Lv.%d" % req_lv)
 				bbtn.disabled = not can_buy_d
 				bbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-				bbtn.custom_minimum_size = Vector2(0, 36)
-				CozyUITheme.style_button(bbtn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 6, 5)
-				CozyUITheme.set_button_icon(bbtn, "coin" if has_lv else "lock", 14)
+				bbtn.custom_minimum_size = Vector2(0, 42)
+				CozyUITheme.style_button(bbtn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 6, 6)
+				CozyUITheme.set_button_icon(bbtn, "coin" if has_lv else "lock", 16)
 				bbtn.pressed.connect(func() -> void:
 					var res: Dictionary = _world.add_inhabitant_to_host(host_uid, pid)
 					if bool(res.get("ok", false)):
@@ -1150,9 +1129,9 @@ func _refresh_habitat_box() -> void:
 			var add_btn: Button = Button.new()
 			add_btn.text = ("Add %s · %d" % [short_nm, cost]) if can_buy else ("Need %d coins" % cost)
 			add_btn.disabled = not can_buy
-			add_btn.custom_minimum_size = Vector2(0, 40)
-			CozyUITheme.style_button(add_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 12, 6)
-			CozyUITheme.set_button_icon(add_btn, "coin", 16)
+			add_btn.custom_minimum_size = Vector2(0, 44)
+			CozyUITheme.style_button(add_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 15, 12, 7)
+			CozyUITheme.set_button_icon(add_btn, "coin", 18)
 			add_btn.pressed.connect(func() -> void:
 				var res: Dictionary = _world.add_inhabitant_to_host(host_uid, host_pet_id)
 				if bool(res.get("ok", false)):
@@ -1191,9 +1170,9 @@ func _refresh_habitat_box() -> void:
 		if imax == 1:
 			var find_p: Button = Button.new()
 			find_p.text = "Find"
-			find_p.custom_minimum_size = Vector2(0, 32)
-			CozyUITheme.style_button(find_p, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 10, 12, 10, 4)
-			CozyUITheme.set_button_icon(find_p, "paw", 14)
+			find_p.custom_minimum_size = Vector2(0, 38)
+			CozyUITheme.style_button(find_p, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 12, 5)
+			CozyUITheme.set_button_icon(find_p, "paw", 16)
 			find_p.pressed.connect(func() -> void:
 				var factor: Node3D = _world.get_habitat_pet_actor(host_uid)
 				if factor != null:
@@ -1213,9 +1192,9 @@ func _refresh_habitat_box() -> void:
 			var up_btn: Button = Button.new()
 			up_btn.text = ("Upgrade to Lv.%d (%s) · %d" % [ilvl + 1, str(ninfo.get("name", "")), up_cost]) if can_up else ("Upgrade Lv.%d · Need %d" % [ilvl + 1, up_cost])
 			up_btn.disabled = not can_up
-			up_btn.custom_minimum_size = Vector2(0, 38)
-			CozyUITheme.style_button(up_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 10, 5)
-			CozyUITheme.set_button_icon(up_btn, "arrow_up", 15)
+			up_btn.custom_minimum_size = Vector2(0, 44)
+			CozyUITheme.style_button(up_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.1), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 10, 6)
+			CozyUITheme.set_button_icon(up_btn, "arrow_up", 17)
 			up_btn.pressed.connect(func() -> void:
 				var ures: Dictionary = _world.upgrade_habitat_pet(host_uid)
 				if bool(ures.get("ok", false)):
@@ -1235,9 +1214,9 @@ func _refresh_habitat_box() -> void:
 			var p_info_d: Dictionary = ItemCatalog.get_pet_level_info(ipid, ilvl - 1)
 			var dn_btn: Button = Button.new()
 			dn_btn.text = "Switch to Lv.%d (%s)" % [ilvl - 1, str(p_info_d.get("name", ""))]
-			dn_btn.custom_minimum_size = Vector2(0, 34)
-			CozyUITheme.style_button(dn_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 12, 10, 4)
-			CozyUITheme.set_button_icon(dn_btn, "arrow_down", 14)
+			dn_btn.custom_minimum_size = Vector2(0, 40)
+			CozyUITheme.style_button(dn_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 13, 10, 5)
+			CozyUITheme.set_button_icon(dn_btn, "arrow_down", 15)
 			dn_btn.pressed.connect(func() -> void:
 				var dres: Dictionary = _world.downgrade_habitat_pet(host_uid)
 				if bool(dres.get("ok", false)):

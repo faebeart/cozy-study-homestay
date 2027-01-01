@@ -87,12 +87,12 @@ func _build_ui() -> void:
 	header.add_theme_constant_override("separation", 8)
 	vbox.add_child(header)
 
-	header.add_child(CozyUITheme.make_icon_rect("shop", 22))
-	var title: Label = CozyUITheme.make_label("Homestead Shop", 19, CozyUITheme.COL_WOOD_DARK)
+	header.add_child(CozyUITheme.make_icon_rect("shop", 24))
+	var title: Label = CozyUITheme.make_label("Homestead Shop", 21, CozyUITheme.COL_WOOD_DARK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
-	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 16, 10, 4)
+	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 15, 18, 11, 5)
 	_coins_lbl = c_data["label"] as Label
 	var c_pill: PanelContainer = c_data["panel"] as PanelContainer
 	c_pill.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -111,10 +111,7 @@ func _build_ui() -> void:
 	header.add_child(c_pill)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = ""
-	close_btn.custom_minimum_size = Vector2(36, 36)
-	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 6, 4)
-	CozyUITheme.set_button_icon(close_btn, "close", 16)
+	CozyUITheme.style_icon_button(close_btn, "close", CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_BORDER, 44, 44, 19, 22)
 	close_btn.pressed.connect(hide_shop)
 	header.add_child(close_btn)
 
@@ -344,10 +341,11 @@ func _update_tab_styles() -> void:
 	for cat_var: Variant in _tab_buttons.keys():
 		var cat: String = str(cat_var)
 		var btn: Button = _tab_buttons[cat] as Button
+		btn.custom_minimum_size = Vector2(0, 38)
 		if cat == _current_category:
-			CozyUITheme.style_button(btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 12, 9, 6)
+			CozyUITheme.style_button(btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 14, 13, 8)
 		else:
-			CozyUITheme.style_button(btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 12, 9, 6)
+			CozyUITheme.style_button(btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 13, 8)
 
 
 func _on_data_changed_int(_c: int) -> void:
@@ -468,13 +466,15 @@ func _create_item_card(item_id: String) -> PanelContainer:
 		var lock_btn: Button = Button.new()
 		lock_btn.text = "Place Unterstand" if locked_garage else ("House Lv.%d" % req_lv)
 		lock_btn.disabled = true
-		CozyUITheme.style_button(lock_btn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 11, 6, 6)
-		CozyUITheme.set_button_icon(lock_btn, "lock", 14)
+		lock_btn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(lock_btn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+		CozyUITheme.set_button_icon(lock_btn, "lock", 16)
 		cv.add_child(lock_btn)
 	elif owned > 0:
 		var place_btn: Button = Button.new()
 		place_btn.text = "Place (%d)" % owned
-		CozyUITheme.style_button(place_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 13, 8, 6)
+		place_btn.custom_minimum_size = Vector2(0, 42)
+		CozyUITheme.style_button(place_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 14, 10, 7)
 		place_btn.pressed.connect(func() -> void:
 			if _was_just_swiping():
 				return
@@ -486,8 +486,9 @@ func _create_item_card(item_id: String) -> PanelContainer:
 		var buy_more_btn: Button = Button.new()
 		buy_more_btn.text = "+%d  ·  %d" % [bundle, cost]
 		buy_more_btn.disabled = not can_afford
-		CozyUITheme.style_button(buy_more_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 11, 12, 8, 4)
-		CozyUITheme.set_button_icon(buy_more_btn, "coin", 15)
+		buy_more_btn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(buy_more_btn, CozyUITheme.COL_CREAM_DARK, Color("#E9D6B5"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 13, 10, 6)
+		CozyUITheme.set_button_icon(buy_more_btn, "coin", 16)
 		buy_more_btn.pressed.connect(func() -> void:
 			if _was_just_swiping():
 				return
@@ -502,7 +503,8 @@ func _create_item_card(item_id: String) -> PanelContainer:
 		else:
 			buy_btn.text = ("Buy · %d" if can_afford else "Need %d") % [cost]
 		buy_btn.disabled = not can_afford
-		CozyUITheme.style_button(buy_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 11, 13, 8, 7)
+		buy_btn.custom_minimum_size = Vector2(0, 42)
+		CozyUITheme.style_button(buy_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 14, 10, 8)
 		CozyUITheme.set_button_icon(buy_btn, "coin", 16)
 		buy_btn.pressed.connect(func() -> void:
 			if _was_just_swiping():
@@ -613,8 +615,9 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 			var lhv: Button = Button.new()
 			lhv.text = "House Lv.%d" % req_lv
 			lhv.disabled = true
-			CozyUITheme.style_button(lhv, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 11, 6, 6)
-			CozyUITheme.set_button_icon(lhv, "lock", 14)
+			lhv.custom_minimum_size = Vector2(0, 40)
+			CozyUITheme.style_button(lhv, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+			CozyUITheme.set_button_icon(lhv, "lock", 16)
 			cv.add_child(lhv)
 		elif total_h == 0:
 			var lhb: Button = Button.new()
@@ -625,16 +628,18 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 			else:
 				lhb.text = "Place Garden Bed"
 			lhb.disabled = true
-			CozyUITheme.style_button(lhb, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 11, 6, 6)
-			CozyUITheme.set_button_icon(lhb, "lock", 14)
+			lhb.custom_minimum_size = Vector2(0, 40)
+			CozyUITheme.style_button(lhb, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+			CozyUITheme.set_button_icon(lhb, "lock", 16)
 			cv.add_child(lhb)
 		elif empty_h >= 0:
 			var add_hb: Button = Button.new()
 			var place_lbl: String = "Add to Pond" if host_item == "cozy_pond" else ("Add to House" if host_item == "dog_house" else "Add to Bed")
 			add_hb.text = ("%s · %d" % [place_lbl, cost]) if can_afford else ("Need %d" % cost)
 			add_hb.disabled = not can_afford
-			CozyUITheme.style_button(add_hb, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 8, 7)
-			CozyUITheme.set_button_icon(add_hb, "coin", 15)
+			add_hb.custom_minimum_size = Vector2(0, 42)
+			CozyUITheme.style_button(add_hb, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 10, 8)
+			CozyUITheme.set_button_icon(add_hb, "coin", 16)
 			add_hb.pressed.connect(func() -> void:
 				if _was_just_swiping():
 					return
@@ -645,8 +650,9 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 		else:
 			var full_hb: Button = Button.new()
 			full_hb.text = "%d/%d Full · Find" % [int(hab_stats["occupied"]), total_h]
-			CozyUITheme.style_button(full_hb, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 12, 8, 6)
-			CozyUITheme.set_button_icon(full_hb, "check", 14)
+			full_hb.custom_minimum_size = Vector2(0, 40)
+			CozyUITheme.style_button(full_hb, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 7)
+			CozyUITheme.set_button_icon(full_hb, "check", 16)
 			full_hb.pressed.connect(func() -> void:
 				if _was_just_swiping():
 					return
@@ -661,8 +667,9 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 			var up_btn: Button = Button.new()
 			up_btn.text = ("Lv.%d · %d" if can_up else "Need %d") % ([cur_lvl + 1, up_cost] if can_up else [up_cost])
 			up_btn.disabled = not can_up
-			CozyUITheme.style_button(up_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 6, 6)
-			CozyUITheme.set_button_icon(up_btn, "arrow_up", 14)
+			up_btn.custom_minimum_size = Vector2(0, 40)
+			CozyUITheme.style_button(up_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 8, 7)
+			CozyUITheme.set_button_icon(up_btn, "arrow_up", 16)
 			up_btn.pressed.connect(func() -> void:
 				if _was_just_swiping():
 					return
@@ -673,8 +680,9 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 
 		var find_btn: Button = Button.new()
 		find_btn.text = "MAX · Find" if (max_lvl > 1 and cur_lvl >= max_lvl) else "Find"
-		CozyUITheme.style_button(find_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 12, 8, 6)
-		CozyUITheme.set_button_icon(find_btn, "star" if (max_lvl > 1 and cur_lvl >= max_lvl) else "check", 14)
+		find_btn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(find_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 7)
+		CozyUITheme.set_button_icon(find_btn, "star" if (max_lvl > 1 and cur_lvl >= max_lvl) else "check", 16)
 		find_btn.pressed.connect(func() -> void:
 			if _was_just_swiping():
 				return
@@ -686,36 +694,41 @@ func _create_pet_card(pet_id: String) -> PanelContainer:
 		var lbtn: Button = Button.new()
 		lbtn.text = "House Lv.%d" % req_lv
 		lbtn.disabled = true
-		CozyUITheme.style_button(lbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 12, 8, 6)
-		CozyUITheme.set_button_icon(lbtn, "lock", 14)
+		lbtn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(lbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+		CozyUITheme.set_button_icon(lbtn, "lock", 16)
 		cv.add_child(lbtn)
 	elif req_dh and not has_dh:
 		var dbtn: Button = Button.new()
 		dbtn.text = "Place Dog House"
 		dbtn.disabled = true
-		CozyUITheme.style_button(dbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 11, 6, 6)
-		CozyUITheme.set_button_icon(dbtn, "lock", 14)
+		dbtn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(dbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+		CozyUITheme.set_button_icon(dbtn, "lock", 16)
 		cv.add_child(dbtn)
 	elif req_gb and not has_gb:
 		var gbtn: Button = Button.new()
 		gbtn.text = "Place Garden Bed"
 		gbtn.disabled = true
-		CozyUITheme.style_button(gbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 11, 6, 6)
-		CozyUITheme.set_button_icon(gbtn, "lock", 14)
+		gbtn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(gbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+		CozyUITheme.set_button_icon(gbtn, "lock", 16)
 		cv.add_child(gbtn)
 	elif req_rc and not has_rc:
 		var rbtn: Button = Button.new()
 		rbtn.text = "Place Rabbit Cage"
 		rbtn.disabled = true
-		CozyUITheme.style_button(rbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 11, 11, 6, 6)
-		CozyUITheme.set_button_icon(rbtn, "lock", 14)
+		rbtn.custom_minimum_size = Vector2(0, 40)
+		CozyUITheme.style_button(rbtn, CozyUITheme.COL_DISABLED, CozyUITheme.COL_DISABLED, CozyUITheme.COL_WOOD_MUTED, Color("#B5A998"), 12, 13, 8, 7)
+		CozyUITheme.set_button_icon(rbtn, "lock", 16)
 		cv.add_child(rbtn)
 	else:
 		var adopt_btn: Button = Button.new()
 		adopt_btn.text = ("Adopt · %d" if can_afford else "Need %d") % [cost]
 		adopt_btn.disabled = not can_afford
-		CozyUITheme.style_button(adopt_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 13, 8, 7)
-		CozyUITheme.set_button_icon(adopt_btn, "coin", 15)
+		adopt_btn.custom_minimum_size = Vector2(0, 42)
+		CozyUITheme.style_button(adopt_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 10, 8)
+		CozyUITheme.set_button_icon(adopt_btn, "coin", 16)
 		adopt_btn.pressed.connect(func() -> void:
 			if _was_just_swiping():
 				return

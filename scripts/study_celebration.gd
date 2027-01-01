@@ -76,7 +76,7 @@ func _build_ui() -> void:
 	add_child(center)
 
 	_card = PanelContainer.new()
-	_card.custom_minimum_size = Vector2(338, 0)
+	_card.custom_minimum_size = Vector2(396, 0)
 	CozyUITheme.style_card(_card, CozyUITheme.COL_CREAM, CozyUITheme.COL_GOLD_DARK, 28, 22)
 	center.add_child(_card)
 
@@ -160,9 +160,9 @@ func _build_ui() -> void:
 
 	_collect_btn = Button.new()
 	_collect_btn.text = "Collect & Continue"
-	_collect_btn.custom_minimum_size = Vector2(0, 50)
-	CozyUITheme.style_button(_collect_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 16, 16, 10)
-	CozyUITheme.set_button_icon(_collect_btn, "check", 18)
+	_collect_btn.custom_minimum_size = Vector2(0, 56)
+	CozyUITheme.style_button(_collect_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 17, 16, 10)
+	CozyUITheme.set_button_icon(_collect_btn, "check", 20)
 	_collect_btn.pressed.connect(_on_collect_pressed)
 	vbox.add_child(_collect_btn)
 
@@ -440,6 +440,8 @@ func _on_coin_stage_gui_input(event: InputEvent) -> void:
 
 
 func show_celebration(reward_coins: int, minutes: int) -> void:
+	if _card != null:
+		_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 32.0, 356.0, 420.0)
 	_closing = false
 	_target_coins = max(0, reward_coins)
 	_shown_coins = 0

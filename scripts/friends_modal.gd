@@ -68,10 +68,7 @@ func _build_ui() -> void:
 	header.add_child(title)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = ""
-	close_btn.custom_minimum_size = Vector2(44, 44)
-	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 22, 16, 8, 6)
-	CozyUITheme.set_button_icon(close_btn, "close", 19)
+	CozyUITheme.style_icon_button(close_btn, "close", CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_BORDER, 44, 44, 19, 22)
 	close_btn.pressed.connect(close_modal)
 	header.add_child(close_btn)
 
@@ -169,11 +166,8 @@ func _build_ui() -> void:
 	add_row.add_child(_add_input)
 
 	var scan_btn: Button = Button.new()
-	scan_btn.text = ""
 	scan_btn.tooltip_text = "Scan QR Code"
-	scan_btn.custom_minimum_size = Vector2(54, 48)
-	CozyUITheme.style_button(scan_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 8, 5)
-	CozyUITheme.set_button_icon(scan_btn, "camera", 24)
+	CozyUITheme.style_icon_button(scan_btn, "camera", CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color("#407339"), 54, 48, 24, 12, Color.WHITE)
 	scan_btn.pressed.connect(_on_scan_qr_pressed)
 	add_row.add_child(scan_btn)
 
@@ -330,10 +324,7 @@ func _refresh_all() -> void:
 		row.add_child(visit_btn)
 
 		var rm_btn: Button = Button.new()
-		rm_btn.text = ""
-		rm_btn.custom_minimum_size = Vector2(42, 42)
-		CozyUITheme.style_button(rm_btn, CozyUITheme.COL_CREAM_DARK, Color("#F2CBC6"), CozyUITheme.COL_DANGER, Color("#D8C1A0"), 12, 14, 6, 5)
-		CozyUITheme.set_button_icon(rm_btn, "close", 16)
+		CozyUITheme.style_icon_button(rm_btn, "close", CozyUITheme.COL_CREAM_DARK, Color("#F2CBC6"), Color("#D8C1A0"), 44, 44, 17, 12, CozyUITheme.COL_DANGER)
 		rm_btn.pressed.connect(func() -> void:
 			SoundManager.play_ui_close()
 			SaveManager.remove_friend_code(code)
@@ -434,7 +425,7 @@ func _on_friends_refreshed(ok: bool) -> void:
 	if visible:
 		_refresh_all()
 		if _sync_lbl != null:
-			_sync_lbl.text = "Neighbors updated ✓" if ok else "Offline — showing cached plots"
+			_sync_lbl.text = "Neighbors updated" if ok else "Offline — showing cached plots"
 
 
 func _on_friend_lookup_result(ok: bool, _code: String, msg: String) -> void:

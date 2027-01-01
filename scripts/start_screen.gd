@@ -80,7 +80,7 @@ func _build_ui() -> void:
 	stats_row.add_theme_constant_override("separation", 8)
 	av.add_child(stats_row)
 
-	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 14, 17, 10, 5)
+	var c_data: Dictionary = CozyUITheme.make_icon_pill("coin", "3", Color("#FFF1C2"), CozyUITheme.COL_GOLD_DARK, 15, 19, 12, 6)
 	_coins_lbl = c_data["label"] as Label
 	var c_pill: PanelContainer = c_data["panel"] as PanelContainer
 	c_pill.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -98,20 +98,20 @@ func _build_ui() -> void:
 	)
 	stats_row.add_child(c_pill)
 
-	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE4D6"), CozyUITheme.COL_TERRACOTTA, 14, 17, 10, 5)
+	var s_data: Dictionary = CozyUITheme.make_icon_pill("streak", "1d", Color("#FFE4D6"), CozyUITheme.COL_TERRACOTTA, 15, 19, 12, 6)
 	_streak_lbl = s_data["label"] as Label
 	stats_row.add_child(s_data["panel"] as PanelContainer)
 
-	var m_data: Dictionary = CozyUITheme.make_icon_pill("timer", "0m", Color("#E3F1DF"), CozyUITheme.COL_SAGE, 14, 17, 10, 5)
+	var m_data: Dictionary = CozyUITheme.make_icon_pill("timer", "0m", Color("#E3F1DF"), CozyUITheme.COL_SAGE, 15, 19, 12, 6)
 	_mins_lbl = m_data["label"] as Label
 	stats_row.add_child(m_data["panel"] as PanelContainer)
 
 	# Primary Enter button
 	var enter_btn: Button = Button.new()
 	enter_btn.text = "Enter Homestead"
-	enter_btn.custom_minimum_size = Vector2(0, 52)
-	CozyUITheme.style_button(enter_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 17, 18, 12)
-	CozyUITheme.set_button_icon(enter_btn, "play", 18)
+	enter_btn.custom_minimum_size = Vector2(0, 58)
+	CozyUITheme.style_button(enter_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 18, 18, 18, 12)
+	CozyUITheme.set_button_icon(enter_btn, "play", 20)
 	enter_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		SoundManager.play_ui_tap()
@@ -122,9 +122,9 @@ func _build_ui() -> void:
 	# Secondary Study Timer button
 	_focus_btn = Button.new()
 	_focus_btn.text = "Study Timer"
-	_focus_btn.custom_minimum_size = Vector2(0, 46)
-	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 14, 16, 10)
-	CozyUITheme.set_button_icon(_focus_btn, "timer", 18)
+	_focus_btn.custom_minimum_size = Vector2(0, 52)
+	CozyUITheme.style_button(_focus_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 16, 16, 16, 10)
+	CozyUITheme.set_button_icon(_focus_btn, "timer", 20)
 	_focus_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		SoundManager.play_ui_tap()
@@ -135,9 +135,9 @@ func _build_ui() -> void:
 	# Showcase Map button
 	var showcase_btn: Button = Button.new()
 	showcase_btn.text = "Showcase Map"
-	showcase_btn.custom_minimum_size = Vector2(0, 42)
-	CozyUITheme.style_button(showcase_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 16, 14, 16, 8)
-	CozyUITheme.set_button_icon(showcase_btn, "showcase", 18)
+	showcase_btn.custom_minimum_size = Vector2(0, 48)
+	CozyUITheme.style_button(showcase_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.08), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 16, 15, 16, 9)
+	CozyUITheme.set_button_icon(showcase_btn, "showcase", 20)
 	showcase_btn.pressed.connect(func() -> void:
 		_disarm_reset()
 		SoundManager.play_ui_tap()
@@ -152,7 +152,8 @@ func _build_ui() -> void:
 
 	_reset_btn = Button.new()
 	_reset_btn.text = "Reset Garden"
-	CozyUITheme.style_button(_reset_btn, Color.TRANSPARENT, Color(0.78, 0.32, 0.28, 0.12), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 12, 12, 4)
+	_reset_btn.custom_minimum_size = Vector2(0, 36)
+	CozyUITheme.style_button(_reset_btn, Color.TRANSPARENT, Color(0.78, 0.32, 0.28, 0.12), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 13, 14, 6)
 	_reset_btn.pressed.connect(_on_reset_pressed)
 	reset_row.add_child(_reset_btn)
 
@@ -182,7 +183,7 @@ func _disarm_reset() -> void:
 		_reset_timer.stop()
 	if _reset_btn != null:
 		_reset_btn.text = "Reset Garden"
-		CozyUITheme.style_button(_reset_btn, Color.TRANSPARENT, Color(0.78, 0.32, 0.28, 0.12), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 12, 12, 4)
+		CozyUITheme.style_button(_reset_btn, Color.TRANSPARENT, Color(0.78, 0.32, 0.28, 0.12), CozyUITheme.COL_WOOD_MUTED, Color.TRANSPARENT, 12, 13, 14, 6)
 
 
 func _on_stats_updated(_coins: int) -> void:

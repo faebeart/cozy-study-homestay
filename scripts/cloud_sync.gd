@@ -119,7 +119,7 @@ func _on_push_completed(result: int, response_code: int, _headers_out: PackedStr
 	_push_busy = false
 	is_syncing = false
 	if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
-		last_sync_status = "Synced ✓"
+		last_sync_status = "Synced"
 		sync_completed.emit(true, last_sync_status)
 	else:
 		var err_txt: String = body.get_string_from_utf8()

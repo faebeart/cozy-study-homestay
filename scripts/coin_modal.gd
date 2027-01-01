@@ -3,6 +3,7 @@ extends Control
 signal closed()
 signal coupon_redeemed(msg: String)
 
+var _card: PanelContainer = null
 var _balance_lbl: Label = null
 var _mode_lbl: Label = null
 var _code_input: LineEdit = null
@@ -35,30 +36,27 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(336, 0)
-	CozyUITheme.style_card(card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 20)
-	center.add_child(card)
+	_card = PanelContainer.new()
+	_card.custom_minimum_size = Vector2(408, 0)
+	CozyUITheme.style_card(_card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 20)
+	center.add_child(_card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 12)
-	card.add_child(vbox)
+	_card.add_child(vbox)
 
 	# Header
 	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
+	header.add_theme_constant_override("separation", 10)
 	vbox.add_child(header)
 
-	header.add_child(CozyUITheme.make_icon_rect("coin", 24))
-	var title: Label = CozyUITheme.make_label("Your Coins", 20, CozyUITheme.COL_WOOD_DARK)
+	header.add_child(CozyUITheme.make_icon_rect("coin", 26))
+	var title: Label = CozyUITheme.make_label("Your Coins", 22, CozyUITheme.COL_WOOD_DARK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = ""
-	close_btn.custom_minimum_size = Vector2(36, 36)
-	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 6, 4)
-	CozyUITheme.set_button_icon(close_btn, "close", 16)
+	CozyUITheme.style_icon_button(close_btn, "close", CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_BORDER, 44, 44, 19, 22)
 	close_btn.pressed.connect(close_modal)
 	header.add_child(close_btn)
 
@@ -96,7 +94,7 @@ func _build_ui() -> void:
 
 	_code_input = LineEdit.new()
 	_code_input.placeholder_text = "Enter code..."
-	_code_input.custom_minimum_size = Vector2(0, 44)
+	_code_input.custom_minimum_size = Vector2(0, 48)
 	_code_input.clear_button_enabled = true
 	_code_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 12, 2, 12, 8, false))
 	_code_input.add_theme_stylebox_override("focus", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_GOLD_DARK, 12, 2, 12, 8, false))
@@ -109,8 +107,8 @@ func _build_ui() -> void:
 
 	var redeem_btn: Button = Button.new()
 	redeem_btn.text = "Redeem"
-	redeem_btn.custom_minimum_size = Vector2(0, 44)
-	CozyUITheme.style_button(redeem_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 14, 15, 14, 8)
+	redeem_btn.custom_minimum_size = Vector2(0, 48)
+	CozyUITheme.style_button(redeem_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 14, 16, 14, 8)
 	redeem_btn.pressed.connect(_on_redeem_pressed)
 	vbox.add_child(redeem_btn)
 
@@ -122,8 +120,8 @@ func _build_ui() -> void:
 	_disable_test_btn = Button.new()
 	_disable_test_btn.text = "Deactivate Test Mode"
 	_disable_test_btn.visible = false
-	_disable_test_btn.custom_minimum_size = Vector2(0, 36)
-	CozyUITheme.style_button(_disable_test_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 12, 10, 5)
+	_disable_test_btn.custom_minimum_size = Vector2(0, 42)
+	CozyUITheme.style_button(_disable_test_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_MUTED, CozyUITheme.COL_WOOD_BORDER, 12, 14, 12, 6)
 	_disable_test_btn.pressed.connect(func() -> void:
 		SaveManager.disable_test_mode()
 		_refresh_view()
@@ -135,6 +133,8 @@ func _build_ui() -> void:
 
 
 func open_modal() -> void:
+	if _card != null:
+		_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 32.0, 356.0, 430.0)
 	if _code_input != null:
 		_code_input.text = ""
 	if _status_lbl != null:

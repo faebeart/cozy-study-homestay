@@ -31,6 +31,7 @@ var _mouse_start_y: float = 0.0
 var _mouse_last_y: float = 0.0
 var _mouse_start_scroll: float = 20.0
 
+var _card: PanelContainer = null
 var _wheel_area: Control = null
 var _row_labels: Array[Label] = []
 var _reward_panel: PanelContainer = null
@@ -74,30 +75,27 @@ func _build_ui() -> void:
 	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(center)
 
-	var card: PanelContainer = PanelContainer.new()
-	card.custom_minimum_size = Vector2(344, 0)
-	CozyUITheme.style_card(card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 20)
-	center.add_child(card)
+	_card = PanelContainer.new()
+	_card.custom_minimum_size = Vector2(416, 0)
+	CozyUITheme.style_card(_card, CozyUITheme.COL_CREAM, CozyUITheme.COL_WOOD_BORDER, 26, 20)
+	center.add_child(_card)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.add_theme_constant_override("separation", 12)
-	card.add_child(vbox)
+	_card.add_child(vbox)
 
 	# Header
 	var header: HBoxContainer = HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
+	header.add_theme_constant_override("separation", 10)
 	vbox.add_child(header)
 
-	header.add_child(CozyUITheme.make_icon_rect("timer", 24))
-	var title: Label = CozyUITheme.make_label("Study Timer", 20, CozyUITheme.COL_WOOD_DARK)
+	header.add_child(CozyUITheme.make_icon_rect("timer", 26))
+	var title: Label = CozyUITheme.make_label("Study Timer", 22, CozyUITheme.COL_WOOD_DARK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 
 	var close_btn: Button = Button.new()
-	close_btn.text = ""
-	close_btn.custom_minimum_size = Vector2(36, 36)
-	CozyUITheme.style_button(close_btn, CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 18, 15, 6, 4)
-	CozyUITheme.set_button_icon(close_btn, "close", 16)
+	CozyUITheme.style_icon_button(close_btn, "close", CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_BORDER, 44, 44, 19, 22)
 	close_btn.pressed.connect(close_picker)
 	header.add_child(close_btn)
 
@@ -145,8 +143,8 @@ func _build_ui() -> void:
 
 	var minus_btn: Button = Button.new()
 	minus_btn.text = "-1m"
-	minus_btn.custom_minimum_size = Vector2(54, 34)
-	CozyUITheme.style_button(minus_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 11, 13, 8, 4)
+	minus_btn.custom_minimum_size = Vector2(60, 42)
+	CozyUITheme.style_button(minus_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 8, 6)
 	minus_btn.pressed.connect(func() -> void: set_minutes(_selected_minutes - 1))
 	step_row.add_child(minus_btn)
 
@@ -154,15 +152,15 @@ func _build_ui() -> void:
 		var pbtn: Button = Button.new()
 		pbtn.text = "%dm" % preset_m
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pbtn.custom_minimum_size = Vector2(0, 34)
-		CozyUITheme.style_button(pbtn, Color.WHITE, Color("#FFF1C2"), CozyUITheme.COL_WOOD_DARK, Color("#D8C1A0"), 11, 13, 6, 4)
+		pbtn.custom_minimum_size = Vector2(0, 42)
+		CozyUITheme.style_button(pbtn, Color.WHITE, Color("#FFF1C2"), CozyUITheme.COL_WOOD_DARK, Color("#D8C1A0"), 12, 14, 6, 6)
 		pbtn.pressed.connect(func() -> void: set_minutes(preset_m))
 		step_row.add_child(pbtn)
 
 	var plus_btn: Button = Button.new()
 	plus_btn.text = "+1m"
-	plus_btn.custom_minimum_size = Vector2(54, 34)
-	CozyUITheme.style_button(plus_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 11, 13, 8, 4)
+	plus_btn.custom_minimum_size = Vector2(60, 42)
+	CozyUITheme.style_button(plus_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_WOOD_BORDER, 12, 14, 8, 6)
 	plus_btn.pressed.connect(func() -> void: set_minutes(_selected_minutes + 1))
 	step_row.add_child(plus_btn)
 
@@ -207,7 +205,7 @@ func _build_ui() -> void:
 		var abtn: Button = Button.new()
 		abtn.text = mode_lbl
 		abtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		abtn.custom_minimum_size = Vector2(0, 32)
+		abtn.custom_minimum_size = Vector2(0, 40)
 		abtn.pressed.connect(_on_ambience_chip_pressed.bind(mode_id))
 		amb_row.add_child(abtn)
 		_amb_buttons[mode_id] = abtn
@@ -215,17 +213,17 @@ func _build_ui() -> void:
 	# Alert / Notification toggle
 	_notify_btn = Button.new()
 	_notify_btn.text = "Alert when done: ON"
-	_notify_btn.custom_minimum_size = Vector2(0, 34)
-	CozyUITheme.set_button_icon(_notify_btn, "bell", 16)
+	_notify_btn.custom_minimum_size = Vector2(0, 42)
+	CozyUITheme.set_button_icon(_notify_btn, "bell", 18)
 	_notify_btn.pressed.connect(_on_notify_toggle_pressed)
 	vbox.add_child(_notify_btn)
 
 	# Big Start Studying button
 	_start_btn = Button.new()
 	_start_btn.text = "Start Studying"
-	_start_btn.custom_minimum_size = Vector2(0, 52)
-	CozyUITheme.style_button(_start_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 17, 16, 10)
-	CozyUITheme.set_button_icon(_start_btn, "play", 18)
+	_start_btn.custom_minimum_size = Vector2(0, 58)
+	CozyUITheme.style_button(_start_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 18, 18, 16, 10)
+	CozyUITheme.set_button_icon(_start_btn, "play", 20)
 	_start_btn.pressed.connect(func() -> void:
 		if SaveManager.notify_enabled:
 			FocusTimerScript.request_web_notification_permission()
@@ -256,6 +254,8 @@ func _build_ui() -> void:
 
 
 func open_picker(initial_minutes: int = 20) -> void:
+	if _card != null:
+		_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 32.0, 360.0, 440.0)
 	set_minutes(initial_minutes)
 	_touch_active = false
 	_drag_idx = -1
@@ -321,13 +321,13 @@ func _refresh_notify_button() -> void:
 	var status: String = FocusTimerScript.get_web_notification_status()
 	if status == "denied":
 		_notify_btn.text = "Notifications blocked in browser"
-		CozyUITheme.style_button(_notify_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_DANGER, Color("#C9A29D"), 11, 12, 10, 4)
+		CozyUITheme.style_button(_notify_btn, CozyUITheme.COL_CREAM_DARK, Color("#EADAC0"), CozyUITheme.COL_DANGER, Color("#C9A29D"), 12, 14, 12, 6)
 	elif SaveManager.notify_enabled:
 		_notify_btn.text = "Alert when done: ON"
-		CozyUITheme.style_button(_notify_btn, Color("#FFF3CC"), Color("#FFEAA6"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 11, 12, 10, 4)
+		CozyUITheme.style_button(_notify_btn, Color("#FFF3CC"), Color("#FFEAA6"), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 12, 6)
 	else:
 		_notify_btn.text = "Alert when done: OFF"
-		CozyUITheme.style_button(_notify_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_MUTED, Color("#D8C1A0"), 11, 12, 10, 4)
+		CozyUITheme.style_button(_notify_btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_MUTED, Color("#D8C1A0"), 12, 14, 12, 6)
 
 
 func _refresh_ambience_buttons() -> void:
@@ -338,9 +338,9 @@ func _refresh_ambience_buttons() -> void:
 		var m_id: String = str(mk)
 		var btn: Button = _amb_buttons[mk] as Button
 		if m_id == active_mode:
-			CozyUITheme.style_button(btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 11, 12, 6, 4)
+			CozyUITheme.style_button(btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 14, 8, 6)
 		else:
-			CozyUITheme.style_button(btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, Color("#D8C1A0"), 11, 12, 6, 4)
+			CozyUITheme.style_button(btn, Color.WHITE, CozyUITheme.COL_CREAM_DARK, CozyUITheme.COL_WOOD_DARK, Color("#D8C1A0"), 12, 14, 8, 6)
 
 
 func get_selected_minutes() -> int:

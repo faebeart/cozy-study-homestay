@@ -43,8 +43,26 @@ static func make_icon_rect(icon_name: String, size_px: int = 18) -> TextureRect:
 static func set_button_icon(btn: Button, icon_name: String, size_px: int = 18) -> void:
 	btn.icon = load_icon(icon_name)
 	btn.expand_icon = true
+	btn.vertical_icon_alignment = VERTICAL_ALIGNMENT_CENTER
+	if btn.text.is_empty():
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.add_theme_constant_override("h_separation", 0)
+	else:
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		btn.add_theme_constant_override("h_separation", 7)
 	btn.add_theme_constant_override("icon_max_width", size_px)
-	btn.add_theme_constant_override("h_separation", 6)
+
+
+static func style_icon_button(btn: Button, icon_name: String, bg: Color, hover: Color, border: Color, width_px: int = 44, height_px: int = 44, icon_px: int = 20, radius: int = -1, text_col: Color = COL_WOOD_DARK) -> void:
+	btn.text = ""
+	btn.custom_minimum_size = Vector2(float(width_px), float(height_px))
+	var pad_h: int = maxi(2, floori(float(width_px - icon_px) * 0.5))
+	var pad_v: int = maxi(2, floori(float(height_px - icon_px) * 0.5))
+	var rad: int = radius if radius >= 0 else floori(float(mini(width_px, height_px)) * 0.5)
+	style_button(btn, bg, hover, text_col, border, rad, 15, pad_h, pad_v)
+	set_button_icon(btn, icon_name, icon_px)
 
 
 static func make_icon_pill(icon_name: String, initial_text: String, bg: Color = COL_CREAM, border: Color = COL_WOOD_BORDER, font_size: int = 14, icon_px: int = 18, pad_h: int = 12, pad_v: int = 6) -> Dictionary:
