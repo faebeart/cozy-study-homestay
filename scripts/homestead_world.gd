@@ -1018,8 +1018,14 @@ func rebuild_from_save() -> void:
 	_sync_all_parked_car_positions()
 	rebuild_pets_from_save()
 	if not showcase_mode:
-		rebuild_neighbors()
+		call_deferred("_deferred_rebuild_neighbors")
 	_apply_night_factor(_night_factor)
+
+
+func _deferred_rebuild_neighbors() -> void:
+	if not showcase_mode:
+		rebuild_neighbors()
+		_apply_night_factor(_night_factor)
 
 
 func _format_study_short(total_mins: int) -> String:

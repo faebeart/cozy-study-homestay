@@ -2,7 +2,7 @@
 // - ENGINE_CACHE keeps the large Godot runtime (index.wasm ~30.5 MB) across app updates.
 // - APP_CACHE updates only index.pck (~2.1 MB) and shell files, applying on the FIRST open!
 const WASM_HASH = 'ff9a6dd12862';
-const PCK_HASH = 'f7d1d693741f';
+const PCK_HASH = '7a70ff0a3790';
 const ENGINE_PREFIX = 'cozy-engine-';
 const APP_PREFIX = 'cozy-app-';
 const LEGACY_PREFIX = 'Cozy Study Homes-sw-cache-';
@@ -11,6 +11,7 @@ const APP_CACHE = APP_PREFIX + PCK_HASH;
 const OFFLINE_URL = 'index.offline.html';
 
 const SHELL_PRECACHE = [
+	'index.html',
 	'loading_scene.webp',
 	'notification_badge.png',
 	'index.icon.png',
@@ -98,6 +99,13 @@ async function networkFirstHtml(event) {
 	return offline || fetch(event.request);
 }
 
+async function cacheFirstHtml(event) {
+	const cache = await caches.open(APP_CACHE);
+	const cached = (await cache.match('index.html')) || (await cache.match(event.request));
+	if (cached) return cached;
+	return networkFirstHtml(event);
+}
+
 async function cacheFirst(cacheName, request) {
 	const cache = await caches.open(cacheName);
 	const cached = await cache.match(request);
@@ -142,7 +150,8 @@ self.addEventListener('fetch', (event) => {
 	if (file === 'version.json') return;
 
 	if (isNavigate || file === '' || file === 'index.html') {
-		event.respondWith(networkFirstHtml(event));
+		const hasBust = event.request.url.includes('?v=') || event.request.url.includes('&v=');
+		event.respondWith(hasBust ? networkFirstHtml(event) : cacheFirstHtml(event));
 		return;
 	}
 	if (ENGINE_FILES.includes(file)) {

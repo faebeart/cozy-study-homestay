@@ -71,22 +71,8 @@ func _ready() -> void:
 	_amb_b.volume_db = -80.0
 	add_child(_amb_b)
 
-	for s_name: String in SFX_NAMES:
-		var path: String = "res://assets/audio/%s.wav" % s_name
-		var res: Resource = ResourceLoader.load(path)
-		if res is AudioStream:
-			_sfx_streams[s_name] = res
-
-	for a_name: String in AMB_NAMES:
-		var a_path: String = "res://assets/audio/%s.wav" % a_name
-		var a_res: Resource = ResourceLoader.load(a_path)
-		if a_res is AudioStream:
-			if a_res is AudioStreamWAV:
-				var wav: AudioStreamWAV = a_res as AudioStreamWAV
-				wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-				wav.loop_begin = 0
-				wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
-			_amb_streams[a_name] = a_res
+	# Preload only ui_tap so startup is instant; all other sounds & ambience load lazily on first use.
+	_get_sfx_stream("ui_tap")
 
 	SaveManager.night_mode_changed.connect(_on_audio_context_changed_bool)
 	SaveManager.audio_settings_changed.connect(sync_ambience)
@@ -126,6 +112,33 @@ func _get_desired_amb_key() -> String:
 			return "amb_night" if SaveManager.is_night else "amb_day"
 
 
+func _get_sfx_stream(sfx_name: String) -> AudioStream:
+	if _sfx_streams.has(sfx_name):
+		return _sfx_streams[sfx_name] as AudioStream
+	var path: String = "res://assets/audio/%s.wav" % sfx_name
+	var res: Resource = ResourceLoader.load(path)
+	if res is AudioStream:
+		_sfx_streams[sfx_name] = res
+		return res as AudioStream
+	return null
+
+
+func _get_amb_stream(a_name: String) -> AudioStream:
+	if _amb_streams.has(a_name):
+		return _amb_streams[a_name] as AudioStream
+	var a_path: String = "res://assets/audio/%s.wav" % a_name
+	var a_res: Resource = ResourceLoader.load(a_path)
+	if a_res is AudioStream:
+		if a_res is AudioStreamWAV:
+			var wav: AudioStreamWAV = a_res as AudioStreamWAV
+			wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			wav.loop_begin = 0
+			wav.loop_end = int(wav.get_length() * float(wav.mix_rate))
+		_amb_streams[a_name] = a_res
+		return a_res as AudioStream
+	return null
+
+
 func sync_ambience() -> void:
 	var desired: String = _get_desired_amb_key()
 	if desired == _current_amb_key:
@@ -153,11 +166,14 @@ func sync_ambience() -> void:
 				outgoing.stop()
 		)
 
-	if desired.is_empty() or not _amb_streams.has(desired):
+	if desired.is_empty():
+		return
+	var amb_stream: AudioStream = _get_amb_stream(desired)
+	if amb_stream == null:
 		return
 
 	_active_amb_is_a = not _active_amb_is_a
-	incoming.stream = _amb_streams[desired] as AudioStream
+	incoming.stream = amb_stream
 	incoming.volume_db = -55.0
 	incoming.play()
 	var target_db: float = float(AMB_VOLUME_DB.get(desired, -16.0)) + _duck_db
@@ -184,11 +200,14 @@ func _duck_ambience(duck_amount_db: float = -8.0, hold_sec: float = 1.8) -> void
 func play_sfx(sfx_name: String, pitch_jitter: float = 0.05, volume_db: float = -6.0, pitch_override: float = -1.0) -> void:
 	if not SaveManager.sound_enabled or not _user_unlocked:
 		return
-	if not _sfx_streams.has(sfx_name) or _sfx_pool.is_empty():
+	if _sfx_pool.is_empty():
+		return
+	var stream: AudioStream = _get_sfx_stream(sfx_name)
+	if stream == null:
 		return
 	var player: AudioStreamPlayer = _sfx_pool[_pool_idx]
 	_pool_idx = (_pool_idx + 1) % _sfx_pool.size()
-	player.stream = _sfx_streams[sfx_name] as AudioStream
+	player.stream = stream
 	player.volume_db = volume_db
 	if pitch_override > 0.0:
 		player.pitch_scale = pitch_override

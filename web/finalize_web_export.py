@@ -51,6 +51,7 @@ const APP_CACHE = APP_PREFIX + PCK_HASH;
 const OFFLINE_URL = 'index.offline.html';
 
 const SHELL_PRECACHE = [
+\t'index.html',
 \t'loading_scene.webp',
 \t'notification_badge.png',
 \t'index.icon.png',
@@ -138,6 +139,13 @@ async function networkFirstHtml(event) {{
 \treturn offline || fetch(event.request);
 }}
 
+async function cacheFirstHtml(event) {{
+\tconst cache = await caches.open(APP_CACHE);
+\tconst cached = (await cache.match('index.html')) || (await cache.match(event.request));
+\tif (cached) return cached;
+\treturn networkFirstHtml(event);
+}}
+
 async function cacheFirst(cacheName, request) {{
 \tconst cache = await caches.open(cacheName);
 \tconst cached = await cache.match(request);
@@ -182,7 +190,8 @@ self.addEventListener('fetch', (event) => {{
 \tif (file === 'version.json') return;
 
 \tif (isNavigate || file === '' || file === 'index.html') {{
-\t\tevent.respondWith(networkFirstHtml(event));
+\t\tconst hasBust = event.request.url.includes('?v=') || event.request.url.includes('&v=');
+\t\tevent.respondWith(hasBust ? networkFirstHtml(event) : cacheFirstHtml(event));
 \t\treturn;
 \t}}
 \tif (ENGINE_FILES.includes(file)) {{

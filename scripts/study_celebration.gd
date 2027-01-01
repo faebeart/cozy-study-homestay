@@ -28,6 +28,7 @@ var _side_coin_l: Node3D = null
 var _side_coin_r: Node3D = null
 var _orbit_sparkles: Node3D = null
 var _warmup_star: Node3D = null
+var _coin_scene_built: bool = false
 
 var _title_lbl: Label = null
 var _sub_lbl: Label = null
@@ -112,17 +113,6 @@ func _build_ui() -> void:
 	_viewport_container.offset_bottom = 87.0
 	_viewport_container.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_coin_stage.add_child(_viewport_container)
-
-	_sub_viewport = SubViewport.new()
-	_sub_viewport.name = "Coin3DViewport"
-	_sub_viewport.size = Vector2i(256, 256)
-	_sub_viewport.transparent_bg = true
-	_sub_viewport.own_world_3d = true
-	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
-	_sub_viewport.msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
-	_viewport_container.add_child(_sub_viewport)
-
-	_build_3d_coin_scene()
 
 	_title_lbl = CozyUITheme.make_label("Study Complete!", 24, CozyUITheme.COL_WOOD_DARK, HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(_title_lbl)
@@ -439,7 +429,23 @@ func _on_coin_stage_gui_input(event: InputEvent) -> void:
 		_coin_stage.accept_event()
 
 
+func _ensure_3d_coin_scene() -> void:
+	if _coin_scene_built or _viewport_container == null:
+		return
+	_sub_viewport = SubViewport.new()
+	_sub_viewport.name = "Coin3DViewport"
+	_sub_viewport.size = Vector2i(256, 256)
+	_sub_viewport.transparent_bg = true
+	_sub_viewport.own_world_3d = true
+	_sub_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_sub_viewport.msaa_3d = Viewport.MSAA_DISABLED if OS.has_feature("web") else Viewport.MSAA_2X
+	_viewport_container.add_child(_sub_viewport)
+	_build_3d_coin_scene()
+	_coin_scene_built = true
+
+
 func show_celebration(reward_coins: int, minutes: int) -> void:
+	_ensure_3d_coin_scene()
 	if _card != null:
 		_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 32.0, 356.0, 420.0)
 	_closing = false

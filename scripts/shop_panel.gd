@@ -164,7 +164,7 @@ func _build_ui() -> void:
 	_scroll.add_child(_grid)
 
 	_update_tab_styles()
-	_rebuild_cards()
+	# Cards & thumbnails build lazily in open_shop() for faster startup!
 
 
 func _process(delta: float) -> void:
