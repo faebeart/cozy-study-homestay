@@ -7,6 +7,7 @@ signal pets_changed()
 signal night_mode_changed(is_night: bool)
 signal audio_settings_changed()
 signal friends_changed()
+signal cloud_save_applied()
 
 const DEFAULT_SAVE_PATH: String = "user://homestead_save.json"
 const MAX_FRIENDS: int = 8
@@ -31,6 +32,7 @@ var friend_code: String = ""
 var edit_token: String = ""
 var display_name: String = ""
 var show_own_nameplate: bool = true
+var cloud_revision: int = 0
 var friend_codes: Array[String] = []
 var friend_cache: Dictionary = {} # friend_code -> plot dict
 var next_uid: int = 2
@@ -66,6 +68,7 @@ func _init_default_state() -> void:
 	ambience_mode = "nature"
 	notify_enabled = true
 	show_own_nameplate = true
+	cloud_revision = 0
 	placed_objects = [
 		{
 			"uid": 1,
@@ -136,6 +139,7 @@ func load_game(custom_path: String = "") -> void:
 	edit_token = str(d.get("edit_token", "")).strip_edges()
 	display_name = str(d.get("display_name", "")).strip_edges()
 	show_own_nameplate = bool(d.get("show_own_nameplate", true))
+	cloud_revision = max(0, int(d.get("cloud_revision", 0)))
 	friend_codes = []
 	var raw_fc: Variant = d.get("friend_codes", [])
 	if typeof(raw_fc) == TYPE_ARRAY:
@@ -300,6 +304,7 @@ func save_game() -> void:
 		"edit_token": edit_token,
 		"display_name": display_name,
 		"show_own_nameplate": show_own_nameplate,
+		"cloud_revision": cloud_revision,
 		"friend_codes": friend_codes,
 		"friend_cache": friend_cache,
 		"next_uid": next_uid,
@@ -317,6 +322,7 @@ func reset_save() -> void:
 	var keep_tok: String = edit_token
 	var keep_name: String = display_name
 	var keep_show_tag: bool = show_own_nameplate
+	var keep_rev: int = cloud_revision
 	var keep_friends: Array[String] = friend_codes.duplicate()
 	var keep_cache: Dictionary = friend_cache.duplicate(true)
 	_init_default_state()
@@ -324,6 +330,7 @@ func reset_save() -> void:
 	edit_token = keep_tok
 	display_name = keep_name
 	show_own_nameplate = keep_show_tag
+	cloud_revision = keep_rev
 	friend_codes = keep_friends
 	friend_cache = keep_cache
 	_ensure_social_identity()
@@ -362,6 +369,152 @@ func set_show_own_nameplate(show_tag: bool) -> void:
 	show_own_nameplate = show_tag
 	save_game()
 	friends_changed.emit()
+
+
+func export_cloud_save_dict() -> Dictionary:
+	return {
+		"coins": coins,
+		"test_mode_unlocked": INFINITE_COINS_TEST_MODE,
+		"streak_days": streak_days,
+		"last_study_date": last_study_date,
+		"total_study_minutes": total_study_minutes,
+		"inventory": inventory.duplicate(true),
+		"placed_objects": placed_objects.duplicate(true),
+		"adopted_pets": adopted_pets.duplicate(),
+		"pet_levels": pet_levels.duplicate(true),
+		"highest_house_level": highest_house_level,
+		"is_night": is_night,
+		"sound_enabled": sound_enabled,
+		"ambience_mode": ambience_mode,
+		"notify_enabled": notify_enabled,
+		"display_name": display_name,
+		"show_own_nameplate": show_own_nameplate,
+		"friend_codes": friend_codes.duplicate(),
+		"next_uid": next_uid,
+		"active_timer": active_timer.duplicate(true),
+		"pending_celebration": pending_celebration.duplicate(true),
+	}
+
+
+func apply_cloud_save(new_code: String, new_token: String, plot: Dictionary, save_data: Dictionary, new_revision: int) -> void:
+	var has_save: bool = not save_data.is_empty()
+	var src: Dictionary = save_data if has_save else plot
+
+	friend_code = new_code.strip_edges().to_upper()
+	edit_token = new_token.strip_edges()
+	cloud_revision = max(0, new_revision)
+
+	display_name = str(src.get("display_name", plot.get("display_name", display_name))).strip_edges()
+	if display_name.length() > 24:
+		display_name = display_name.substr(0, 24)
+	if has_save:
+		INFINITE_COINS_TEST_MODE = bool(src.get("test_mode_unlocked", INFINITE_COINS_TEST_MODE))
+		coins = max(0, int(src.get("coins", coins)))
+		last_study_date = str(src.get("last_study_date", ""))
+		is_night = bool(src.get("is_night", is_night))
+		sound_enabled = bool(src.get("sound_enabled", sound_enabled))
+		var raw_amb: String = str(src.get("ambience_mode", ambience_mode))
+		ambience_mode = raw_amb if raw_amb in ["nature", "rain", "fireplace", "off"] else "nature"
+		notify_enabled = bool(src.get("notify_enabled", notify_enabled))
+		show_own_nameplate = bool(src.get("show_own_nameplate", show_own_nameplate))
+		var raw_inv: Variant = src.get("inventory", {})
+		inventory = {}
+		if typeof(raw_inv) == TYPE_DICTIONARY:
+			for k: Variant in (raw_inv as Dictionary).keys():
+				var cnt: int = int((raw_inv as Dictionary)[k])
+				if cnt > 0 and ItemCatalog.has_item(str(k)):
+					inventory[str(k)] = cnt
+		var raw_fc: Variant = src.get("friend_codes", friend_codes)
+		if typeof(raw_fc) == TYPE_ARRAY:
+			friend_codes = []
+			for c_var: Variant in (raw_fc as Array):
+				var cs: String = str(c_var).strip_edges().to_upper()
+				if cs.length() >= 4 and cs != friend_code and not friend_codes.has(cs) and friend_codes.size() < MAX_FRIENDS:
+					friend_codes.append(cs)
+		var raw_timer: Variant = src.get("active_timer", {})
+		if typeof(raw_timer) == TYPE_DICTIONARY:
+			var td: Dictionary = raw_timer as Dictionary
+			active_timer = {
+				"running": bool(td.get("running", false)),
+				"end_unix": float(td.get("end_unix", 0.0)),
+				"duration_sec": int(td.get("duration_sec", 0)),
+				"reward_coins": int(td.get("reward_coins", 1)),
+			}
+		var raw_cel: Variant = src.get("pending_celebration", {})
+		if typeof(raw_cel) == TYPE_DICTIONARY:
+			var cd: Dictionary = raw_cel as Dictionary
+			pending_celebration = {
+				"pending": bool(cd.get("pending", false)),
+				"reward_coins": max(0, int(cd.get("reward_coins", 0))),
+				"minutes": max(0, int(cd.get("minutes", 0))),
+			}
+
+	streak_days = max(1, int(src.get("streak_days", plot.get("streak_days", 1))))
+	total_study_minutes = max(int(src.get("total_study_minutes", 0)), int(plot.get("total_study_minutes", 0)))
+	highest_house_level = max(1, int(src.get("highest_house_level", 1)))
+	next_uid = max(2, int(src.get("next_uid", 2)))
+
+	placed_objects = []
+	var raw_placed: Variant = src.get("placed_objects", plot.get("placed_objects", []))
+	if typeof(raw_placed) == TYPE_ARRAY:
+		for entry: Variant in (raw_placed as Array):
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var ed: Dictionary = entry as Dictionary
+			var item_id: String = str(ed.get("item_id", ""))
+			if not ItemCatalog.has_item(item_id):
+				continue
+			var uid: int = int(ed.get("uid", next_uid))
+			if uid >= next_uid:
+				next_uid = uid + 1
+			var entry_out: Dictionary = {
+				"uid": uid,
+				"item_id": item_id,
+				"gx": int(ed.get("gx", 0)),
+				"gz": int(ed.get("gz", 0)),
+				"rot": posmod(int(ed.get("rot", 0)), 4),
+			}
+			if ed.has("prime_color"):
+				entry_out["prime_color"] = str(ed["prime_color"])
+			if ed.has("parked_garage_uid"):
+				entry_out["parked_garage_uid"] = int(ed["parked_garage_uid"])
+			if ed.has("park_mode"):
+				entry_out["park_mode"] = str(ed["park_mode"])
+			if ed.has("inhabitant") and typeof(ed["inhabitant"]) == TYPE_DICTIONARY:
+				var inh: Dictionary = ed["inhabitant"] as Dictionary
+				var inh_pid: String = str(inh.get("pet_id", ""))
+				if ItemCatalog.has_pet(inh_pid):
+					entry_out["inhabitant"] = {
+						"pet_id": inh_pid,
+						"level": clampi(int(inh.get("level", 1)), 1, ItemCatalog.get_pet_max_level(inh_pid)),
+					}
+			placed_objects.append(entry_out)
+			if item_id.begins_with("cottage_"):
+				var ci: Dictionary = ItemCatalog.get_item(item_id)
+				highest_house_level = max(highest_house_level, int(ci.get("level", 1)))
+
+	if placed_objects.is_empty():
+		placed_objects = [{"uid": 1, "item_id": "cottage_lv1", "gx": 6, "gz": 5, "rot": 0}]
+
+	adopted_pets = []
+	var raw_pets: Variant = src.get("adopted_pets", plot.get("adopted_pets", []))
+	if typeof(raw_pets) == TYPE_ARRAY:
+		for p_var: Variant in (raw_pets as Array):
+			var pid: String = str(p_var)
+			if ItemCatalog.has_pet(pid) and not adopted_pets.has(pid):
+				adopted_pets.append(pid)
+
+	pet_levels = {}
+	var raw_pl: Variant = src.get("pet_levels", plot.get("pet_levels", {}))
+	if typeof(raw_pl) == TYPE_DICTIONARY:
+		for pk: Variant in (raw_pl as Dictionary).keys():
+			var pid_k: String = str(pk)
+			if ItemCatalog.has_pet(pid_k):
+				pet_levels[pid_k] = clampi(int((raw_pl as Dictionary)[pk]), 1, ItemCatalog.get_pet_max_level(pid_k))
+
+	save_game()
+	_emit_all()
+	cloud_save_applied.emit()
 
 
 func add_friend_code(code: String, plot_data: Dictionary = {}) -> bool:

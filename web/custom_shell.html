@@ -598,7 +598,7 @@ html, body {
 
 			<div id="qr-scan-panel" class="qr-card">
 				<div class="qr-header">
-					<h2 class="qr-title">Scan Friend QR</h2>
+					<h2 id="qr-scan-title" class="qr-title">Scan Friend QR</h2>
 					<button id="qr-scan-close" class="qr-btn icon-close" type="button" aria-label="Close">✕</button>
 				</div>
 				<div id="qr-video-wrap">
@@ -867,12 +867,18 @@ window.CozyQR = (function () {
 	var videoWrap = document.getElementById('qr-video-wrap');
 	var video = document.getElementById('qr-video');
 	var scanStatus = document.getElementById('qr-scan-status');
+	var scanTitle = document.getElementById('qr-scan-title');
+	var shareBtnEl = document.getElementById('qr-share-btn');
 	var retryBtn = document.getElementById('qr-retry-btn');
 	var fileInput = document.getElementById('qr-file-input');
 
 	var pendingCode = '';
+	var pendingLink = '';
+	var scanMode = 'friend';
+	var showMode = 'friend';
 	var currentShareUrl = '';
 	var currentShareName = '';
+	var currentLinkKey = '';
 	var mediaStream = null;
 	var rafId = 0;
 	var lastScanMs = 0;
@@ -905,6 +911,29 @@ window.CozyQR = (function () {
 		}
 		s = s.toUpperCase().replace(/[\s-]/g, '');
 		return /^[A-Z0-9]{4,12}$/.test(s) ? s : '';
+	}
+
+	function extractLinkKey(raw) {
+		if (!raw || typeof raw !== 'string') {
+			return '';
+		}
+		var s = raw.trim();
+		if (s.toUpperCase().indexOf('COZYLINK:') === 0) {
+			s = s.slice(9);
+		}
+		var parts = s.split(':');
+		if (parts.length !== 2) {
+			return '';
+		}
+		var c = parts[0].trim().toUpperCase();
+		var t = parts[1].trim();
+		if (!/^[A-Z0-9]{4,12}$/.test(c)) {
+			return '';
+		}
+		if (!/^[A-Za-z0-9_-]{16,64}$/.test(t)) {
+			return '';
+		}
+		return c + ':' + t;
 	}
 
 	// Capture ?add=CODE / ?code=CODE invite link and strip any ?v= cache-buster on initial load
@@ -964,12 +993,16 @@ window.CozyQR = (function () {
 
 	function onFoundCode(code) {
 		stopCamera();
-		pendingCode = code;
+		if (scanMode === 'link') {
+			pendingLink = code;
+		} else {
+			pendingCode = code;
+		}
 		if (videoWrap) {
 			videoWrap.classList.add('found');
 		}
 		if (scanStatus) {
-			scanStatus.textContent = 'Found ' + code + '!';
+			scanStatus.textContent = scanMode === 'link' ? 'Device key found!' : ('Found ' + code + '!');
 		}
 		try {
 			if (navigator.vibrate) {
@@ -1017,9 +1050,13 @@ window.CozyQR = (function () {
 			return;
 		}
 		stopCamera();
+		showMode = 'friend';
 		var nm = (displayName || '').trim();
 		currentShareName = nm || 'My Homestead';
 		currentShareUrl = APP_INVITE_BASE + clean;
+		if (shareBtnEl) {
+			shareBtnEl.textContent = 'Share Link';
+		}
 		if (showTitle) {
 			showTitle.textContent = nm ? (nm + "'s Homestead") : 'My Homestead';
 		}
@@ -1030,6 +1067,42 @@ window.CozyQR = (function () {
 			showHint.textContent = "Scan with the in-app scanner or your phone's camera app!";
 		}
 		if (!renderQrToCanvas(currentShareUrl) && showHint) {
+			showHint.textContent = 'QR library still loading — try again in a second.';
+		}
+		if (scanPanel) {
+			scanPanel.classList.remove('active');
+		}
+		if (showPanel) {
+			showPanel.classList.add('active');
+		}
+		if (overlay) {
+			overlay.classList.add('open');
+		}
+	}
+
+	function showLinkQr(code, token, displayName) {
+		var clean = extractCode(code);
+		var tok = String(token || '').trim();
+		if (!clean || tok.length < 16) {
+			return;
+		}
+		stopCamera();
+		showMode = 'link';
+		currentShareName = (displayName || '').trim() || 'My Homestead';
+		currentLinkKey = 'COZYLINK:' + clean + ':' + tok;
+		if (shareBtnEl) {
+			shareBtnEl.textContent = 'Copy Key';
+		}
+		if (showTitle) {
+			showTitle.textContent = 'Link Another Device';
+		}
+		if (codeText) {
+			codeText.textContent = 'PRIVATE KEY';
+		}
+		if (showHint) {
+			showHint.textContent = 'Private! Only scan on your own iPad or second phone.';
+		}
+		if (!renderQrToCanvas(currentLinkKey) && showHint) {
 			showHint.textContent = 'QR library still loading — try again in a second.';
 		}
 		if (scanPanel) {
@@ -1080,11 +1153,20 @@ window.CozyQR = (function () {
 			var img = scanCtx.getImageData(0, 0, outSize, outSize);
 			var hit = window.jsQR(img.data, outSize, outSize, { inversionAttempts: 'dontInvert' });
 			if (hit && hit.data) {
-				var found = extractCode(hit.data);
-				if (found) {
-					onFoundCode(found);
-				} else if (scanStatus) {
-					scanStatus.textContent = 'Not a Cozy Homestead QR — try again.';
+				if (scanMode === 'link') {
+					var lk = extractLinkKey(hit.data);
+					if (lk) {
+						onFoundCode(lk);
+					} else if (scanStatus) {
+						scanStatus.textContent = 'Not a Device Link QR — try again.';
+					}
+				} else {
+					var found = extractCode(hit.data);
+					if (found) {
+						onFoundCode(found);
+					} else if (scanStatus) {
+						scanStatus.textContent = 'Not a Cozy Homestead QR — try again.';
+					}
 				}
 			}
 		} catch (_e) {}
@@ -1131,7 +1213,7 @@ window.CozyQR = (function () {
 				p.catch(function () {});
 			}
 			if (scanStatus) {
-				scanStatus.textContent = "Point at your friend's QR code";
+				scanStatus.textContent = scanMode === 'link' ? 'Point at your Device Link QR' : "Point at your friend's QR code";
 			}
 			scanActive = true;
 			lastScanMs = 0;
@@ -1147,6 +1229,27 @@ window.CozyQR = (function () {
 	}
 
 	function openScanner() {
+		scanMode = 'friend';
+		if (scanTitle) {
+			scanTitle.textContent = 'Scan Friend QR';
+		}
+		if (showPanel) {
+			showPanel.classList.remove('active');
+		}
+		if (scanPanel) {
+			scanPanel.classList.add('active');
+		}
+		if (overlay) {
+			overlay.classList.add('open');
+		}
+		startCamera();
+	}
+
+	function openLinkScanner() {
+		scanMode = 'link';
+		if (scanTitle) {
+			scanTitle.textContent = 'Scan Device Link QR';
+		}
 		if (showPanel) {
 			showPanel.classList.remove('active');
 		}
@@ -1186,11 +1289,20 @@ window.CozyQR = (function () {
 				var data = scanCtx.getImageData(0, 0, w, h);
 				var hit = window.jsQR(data.data, w, h, { inversionAttempts: 'attemptBoth' });
 				if (hit && hit.data) {
-					var found = extractCode(hit.data);
-					if (found) {
-						onFoundCode(found);
-					} else if (scanStatus) {
-						scanStatus.textContent = 'QR found, but not a Cozy Homestead code.';
+					if (scanMode === 'link') {
+						var lk2 = extractLinkKey(hit.data);
+						if (lk2) {
+							onFoundCode(lk2);
+						} else if (scanStatus) {
+							scanStatus.textContent = 'QR found, but not a Device Link key.';
+						}
+					} else {
+						var found = extractCode(hit.data);
+						if (found) {
+							onFoundCode(found);
+						} else if (scanStatus) {
+							scanStatus.textContent = 'QR found, but not a Cozy Homestead code.';
+						}
 					}
 				} else if (scanStatus) {
 					scanStatus.textContent = 'No QR code found in that photo.';
@@ -1244,6 +1356,17 @@ window.CozyQR = (function () {
 	}
 	if (shareBtn) {
 		shareBtn.addEventListener('click', function () {
+			if (showMode === 'link') {
+				if (!currentLinkKey) {
+					return;
+				}
+				if (navigator.clipboard && navigator.clipboard.writeText) {
+					navigator.clipboard.writeText(currentLinkKey).then(function () {
+						if (showHint) showHint.textContent = 'Private link key copied!';
+					}).catch(function () {});
+				}
+				return;
+			}
 			if (!currentShareUrl) {
 				return;
 			}
@@ -1268,13 +1391,21 @@ window.CozyQR = (function () {
 
 	return {
 		showMyQr: showMyQr,
+		showLinkQr: showLinkQr,
 		openScanner: openScanner,
+		openLinkScanner: openLinkScanner,
 		close: close,
 		extractCode: extractCode,
+		extractLinkKey: extractLinkKey,
 		consumePendingCode: function () {
 			var c = pendingCode;
 			pendingCode = '';
 			return c;
+		},
+		consumePendingLink: function () {
+			var l = pendingLink;
+			pendingLink = '';
+			return l;
 		},
 		isOpen: function () {
 			return Boolean(overlay && overlay.classList.contains('open'));

@@ -3,6 +3,8 @@ extends Node
 signal sync_completed(ok: bool, msg: String)
 signal friends_refreshed(ok: bool)
 signal friend_lookup_result(ok: bool, code: String, msg: String)
+signal device_link_result(ok: bool, msg: String)
+signal cloud_state_pulled(updated: bool)
 
 const SUPABASE_URL: String = "https://mjijmsxwbwwrttesevtc.supabase.co"
 const SUPABASE_PUBLISHABLE_KEY: String = "sb_publishable_DcD_fmfu6Hhsea3fg771gg_XQMwRjIF"
@@ -12,11 +14,21 @@ var last_sync_status: String = "Not synced yet"
 var is_syncing: bool = false
 
 var _http_push: HTTPRequest = null
+var _http_save_state: HTTPRequest = null
+var _http_pull_state: HTTPRequest = null
 var _http_friends: HTTPRequest = null
 var _http_lookup: HTTPRequest = null
 var _debounce_timer: Timer = null
 var _push_busy: bool = false
 var _push_queued: bool = false
+var _save_state_busy: bool = false
+var _pull_busy: bool = false
+var _pull_mode: String = "auto" # "auto" or "link"
+var _push_after_initial_pull: bool = false
+var _pending_link_code: String = ""
+var _pending_link_token: String = ""
+var _suppress_push_until_ms: int = 0
+var _last_pull_ms: int = 0
 var _friends_busy: bool = false
 var _lookup_busy: bool = false
 var _lookup_code: String = ""
@@ -28,6 +40,18 @@ func _ready() -> void:
 	_http_push.accept_gzip = false
 	add_child(_http_push)
 	_http_push.request_completed.connect(_on_push_completed)
+
+	_http_save_state = HTTPRequest.new()
+	_http_save_state.timeout = 12.0
+	_http_save_state.accept_gzip = false
+	add_child(_http_save_state)
+	_http_save_state.request_completed.connect(_on_save_state_completed)
+
+	_http_pull_state = HTTPRequest.new()
+	_http_pull_state.timeout = 12.0
+	_http_pull_state.accept_gzip = false
+	add_child(_http_pull_state)
+	_http_pull_state.request_completed.connect(_on_pull_state_completed)
 
 	_http_friends = HTTPRequest.new()
 	_http_friends.timeout = 12.0
@@ -49,18 +73,25 @@ func _ready() -> void:
 
 	SaveManager.stats_changed.connect(schedule_push)
 	SaveManager.pets_changed.connect(schedule_push)
+	SaveManager.coins_changed.connect(func(_c: int) -> void: schedule_push())
+	SaveManager.inventory_changed.connect(schedule_push)
 
-	# Initial background sync shortly after startup (avoid blocking boot!)
+	# Initial background pull-then-push shortly after startup (avoid blocking boot!)
 	var init_t: Timer = Timer.new()
 	init_t.one_shot = true
-	init_t.wait_time = 1.6
+	init_t.wait_time = 1.2
 	add_child(init_t)
 	init_t.timeout.connect(func() -> void:
-		push_now()
-		fetch_all_friends()
+		pull_my_state(true)
 		init_t.queue_free()
 	)
 	init_t.start()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_APPLICATION_RESUMED:
+		if Time.get_ticks_msec() - _last_pull_ms > 8000:
+			pull_my_state(false)
 
 
 func _headers(include_json_content_type: bool = false) -> PackedStringArray:
@@ -76,6 +107,8 @@ func _headers(include_json_content_type: bool = false) -> PackedStringArray:
 
 
 func schedule_push() -> void:
+	if Time.get_ticks_msec() < _suppress_push_until_ms:
+		return
 	if _debounce_timer != null:
 		_debounce_timer.start(PUSH_DEBOUNCE_SEC)
 
@@ -124,6 +157,7 @@ func _on_push_completed(result: int, response_code: int, _headers_out: PackedStr
 			SaveManager.sync_study_minutes_floor(int((parsed as Dictionary)["total_study_minutes"]))
 		last_sync_status = "Synced"
 		sync_completed.emit(true, last_sync_status)
+		_push_device_state()
 	else:
 		var err_txt: String = body.get_string_from_utf8()
 		if err_txt.length() > 60:
@@ -134,6 +168,157 @@ func _on_push_completed(result: int, response_code: int, _headers_out: PackedStr
 	if _push_queued:
 		_push_queued = false
 		schedule_push()
+
+
+func _push_device_state() -> void:
+	if _save_state_busy or SaveManager.friend_code.is_empty() or SaveManager.edit_token.is_empty():
+		return
+	_save_state_busy = true
+	var body_dict: Dictionary = {
+		"p_friend_code": SaveManager.friend_code,
+		"p_edit_token": SaveManager.edit_token,
+		"p_save_data": SaveManager.export_cloud_save_dict(),
+		"p_expected_revision": SaveManager.cloud_revision,
+	}
+	var url: String = SUPABASE_URL + "/rest/v1/rpc/save_device_state"
+	var err: Error = _http_save_state.request(url, _headers(true), HTTPClient.METHOD_POST, JSON.stringify(body_dict))
+	if err != OK:
+		_save_state_busy = false
+
+
+func _on_save_state_completed(result: int, response_code: int, _headers_out: PackedStringArray, body: PackedByteArray) -> void:
+	_save_state_busy = false
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		return
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return
+	var resp: Dictionary = parsed as Dictionary
+	if bool(resp.get("ok", false)):
+		var new_rev: int = int(resp.get("revision", SaveManager.cloud_revision))
+		if new_rev > SaveManager.cloud_revision:
+			SaveManager.cloud_revision = new_rev
+			SaveManager.save_game()
+	elif bool(resp.get("conflict", false)):
+		pull_my_state(false)
+
+
+func pull_my_state(push_if_up_to_date: bool = false) -> void:
+	if SaveManager.friend_code.is_empty() or SaveManager.edit_token.is_empty():
+		if push_if_up_to_date:
+			fetch_all_friends()
+		return
+	if _pull_busy:
+		return
+	_pull_busy = true
+	_pull_mode = "auto"
+	_push_after_initial_pull = push_if_up_to_date
+	_last_pull_ms = Time.get_ticks_msec()
+	var body_dict: Dictionary = {
+		"p_friend_code": SaveManager.friend_code,
+		"p_edit_token": SaveManager.edit_token,
+	}
+	var url: String = SUPABASE_URL + "/rest/v1/rpc/pull_device_state"
+	var err: Error = _http_pull_state.request(url, _headers(true), HTTPClient.METHOD_POST, JSON.stringify(body_dict))
+	if err != OK:
+		_pull_busy = false
+		if _push_after_initial_pull:
+			_push_after_initial_pull = false
+			push_now()
+			fetch_all_friends()
+
+
+func link_device_from_string(raw_key: String) -> void:
+	var s: String = raw_key.strip_edges()
+	if s.to_upper().begins_with("COZYLINK:"):
+		s = s.substr(9)
+	var parts: PackedStringArray = s.split(":")
+	if parts.size() != 2:
+		device_link_result.emit(false, "Invalid link key format.")
+		return
+	var code: String = parts[0].strip_edges().to_upper()
+	var tok: String = parts[1].strip_edges()
+	if code.length() < 4 or code.length() > 12 or tok.length() < 16:
+		device_link_result.emit(false, "Invalid link key.")
+		return
+	if _pull_busy:
+		device_link_result.emit(false, "Sync in progress — try again in a second.")
+		return
+	_pull_busy = true
+	_pull_mode = "link"
+	_pending_link_code = code
+	_pending_link_token = tok
+	var body_dict: Dictionary = {
+		"p_friend_code": code,
+		"p_edit_token": tok,
+	}
+	var url: String = SUPABASE_URL + "/rest/v1/rpc/pull_device_state"
+	var err: Error = _http_pull_state.request(url, _headers(true), HTTPClient.METHOD_POST, JSON.stringify(body_dict))
+	if err != OK:
+		_pull_busy = false
+		device_link_result.emit(false, "Could not connect to server.")
+
+
+func _on_pull_state_completed(result: int, response_code: int, _headers_out: PackedStringArray, body: PackedByteArray) -> void:
+	_pull_busy = false
+	var mode: String = _pull_mode
+	var do_push_after: bool = _push_after_initial_pull
+	_push_after_initial_pull = false
+	var link_code: String = _pending_link_code
+	var link_tok: String = _pending_link_token
+	_pending_link_code = ""
+	_pending_link_token = ""
+
+	if result != HTTPRequest.RESULT_SUCCESS or response_code < 200 or response_code >= 300:
+		if mode == "link":
+			device_link_result.emit(false, "Connection error (%d/%d). Try again!" % [result, response_code])
+		else:
+			cloud_state_pulled.emit(false)
+			if do_push_after:
+				push_now()
+				fetch_all_friends()
+		return
+
+	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if typeof(parsed) != TYPE_DICTIONARY:
+		if mode == "link":
+			device_link_result.emit(false, "Invalid server response.")
+		elif do_push_after:
+			push_now()
+			fetch_all_friends()
+		return
+
+	var resp: Dictionary = parsed as Dictionary
+	var ok: bool = bool(resp.get("ok", false))
+	var remote_rev: int = int(resp.get("revision", 0))
+	var plot: Dictionary = resp.get("plot", {}) as Dictionary if typeof(resp.get("plot")) == TYPE_DICTIONARY else {}
+	var save_data: Dictionary = resp.get("save_data", {}) as Dictionary if typeof(resp.get("save_data")) == TYPE_DICTIONARY else {}
+
+	if mode == "link":
+		if not ok:
+			device_link_result.emit(false, str(resp.get("error", "Invalid device link key.")))
+			return
+		_suppress_push_until_ms = Time.get_ticks_msec() + 3000
+		SaveManager.apply_cloud_save(link_code, link_tok, plot, save_data, remote_rev)
+		last_sync_status = "Linked & synced"
+		sync_completed.emit(true, last_sync_status)
+		fetch_all_friends()
+		var nm: String = SaveManager.display_name if not SaveManager.display_name.is_empty() else link_code
+		device_link_result.emit(true, "Linked to %s!" % nm)
+		return
+
+	if ok and remote_rev > SaveManager.cloud_revision and (not save_data.is_empty() or not plot.is_empty()):
+		_suppress_push_until_ms = Time.get_ticks_msec() + 3000
+		SaveManager.apply_cloud_save(SaveManager.friend_code, SaveManager.edit_token, plot, save_data, remote_rev)
+		last_sync_status = "Synced from cloud"
+		sync_completed.emit(true, last_sync_status)
+		fetch_all_friends()
+		cloud_state_pulled.emit(true)
+	else:
+		cloud_state_pulled.emit(false)
+		if do_push_after:
+			push_now()
+			fetch_all_friends()
 
 
 func fetch_all_friends() -> void:

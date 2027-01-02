@@ -8,6 +8,9 @@ var _card: PanelContainer = null
 var _name_input: LineEdit = null
 var _code_lbl: Label = null
 var _own_tag_btn: Button = null
+var _link_box: VBoxContainer = null
+var _link_input: LineEdit = null
+var _link_status_lbl: Label = null
 var _sync_lbl: Label = null
 var _add_input: LineEdit = null
 var _add_status_lbl: Label = null
@@ -29,6 +32,7 @@ func _ready() -> void:
 	CloudSync.sync_completed.connect(_on_sync_completed)
 	CloudSync.friends_refreshed.connect(_on_friends_refreshed)
 	CloudSync.friend_lookup_result.connect(_on_friend_lookup_result)
+	CloudSync.device_link_result.connect(_on_device_link_result)
 
 
 func _build_ui() -> void:
@@ -144,6 +148,80 @@ func _build_ui() -> void:
 		SaveManager.set_show_own_nameplate(not SaveManager.show_own_nameplate)
 	)
 	tag_row.add_child(_own_tag_btn)
+
+	var link_toggle_row: HBoxContainer = HBoxContainer.new()
+	link_toggle_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	link_toggle_row.add_theme_constant_override("separation", 10)
+	pv.add_child(link_toggle_row)
+
+	var link_lbl: Label = CozyUITheme.make_label("Use on iPad / 2nd device", 14, CozyUITheme.COL_WOOD_DARK)
+	link_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	link_toggle_row.add_child(link_lbl)
+
+	var link_toggle_btn: Button = Button.new()
+	link_toggle_btn.text = "Link Device"
+	link_toggle_btn.custom_minimum_size = Vector2(112, 38)
+	CozyUITheme.style_button(link_toggle_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.10), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 10, 5)
+	link_toggle_btn.pressed.connect(func() -> void:
+		SoundManager.play_ui_tap()
+		if _link_box != null:
+			_link_box.visible = not _link_box.visible
+	)
+	link_toggle_row.add_child(link_toggle_btn)
+
+	_link_box = VBoxContainer.new()
+	_link_box.add_theme_constant_override("separation", 8)
+	_link_box.visible = false
+	pv.add_child(_link_box)
+
+	var link_btns: HBoxContainer = HBoxContainer.new()
+	link_btns.add_theme_constant_override("separation", 8)
+	_link_box.add_child(link_btns)
+
+	var show_link_btn: Button = Button.new()
+	show_link_btn.text = "Show Link QR"
+	show_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	show_link_btn.custom_minimum_size = Vector2(0, 42)
+	CozyUITheme.style_button(show_link_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 6)
+	CozyUITheme.set_button_icon(show_link_btn, "qr", 17)
+	show_link_btn.pressed.connect(_on_show_link_qr_pressed)
+	link_btns.add_child(show_link_btn)
+
+	var scan_link_btn: Button = Button.new()
+	scan_link_btn.text = "Scan Link QR"
+	scan_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scan_link_btn.custom_minimum_size = Vector2(0, 42)
+	CozyUITheme.style_button(scan_link_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 13, 10, 6)
+	CozyUITheme.set_button_icon(scan_link_btn, "camera", 17)
+	scan_link_btn.pressed.connect(_on_scan_link_qr_pressed)
+	link_btns.add_child(scan_link_btn)
+
+	var link_paste_row: HBoxContainer = HBoxContainer.new()
+	link_paste_row.add_theme_constant_override("separation", 6)
+	_link_box.add_child(link_paste_row)
+
+	_link_input = LineEdit.new()
+	_link_input.placeholder_text = "Or paste COZYLINK: key…"
+	_link_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_link_input.custom_minimum_size = Vector2(0, 42)
+	_link_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 12, 1, 10, 5, false))
+	_link_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
+	_link_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
+	_link_input.add_theme_font_size_override("font_size", 14)
+	_link_input.text_submitted.connect(func(_t: String) -> void: _on_connect_link_pressed())
+	link_paste_row.add_child(_link_input)
+
+	var connect_btn: Button = Button.new()
+	connect_btn.text = "Connect"
+	connect_btn.custom_minimum_size = Vector2(88, 42)
+	CozyUITheme.style_button(connect_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 5)
+	connect_btn.pressed.connect(_on_connect_link_pressed)
+	link_paste_row.add_child(connect_btn)
+
+	_link_status_lbl = CozyUITheme.make_label("", 12, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_link_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_link_status_lbl.visible = false
+	_link_box.add_child(_link_status_lbl)
 
 	_sync_lbl = CozyUITheme.make_label("Sync ready", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pv.add_child(_sync_lbl)
@@ -398,9 +476,80 @@ func _on_qr_poll_tick() -> void:
 			_add_input.text = scanned
 		_on_add_friend_pressed()
 		return
+	var scanned_link: String = str(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.consumePendingLink() : ''"))
+	if not scanned_link.is_empty():
+		if _qr_poll_timer != null:
+			_qr_poll_timer.stop()
+		if _link_status_lbl != null:
+			_link_status_lbl.text = "Linking device…"
+			_link_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+			_link_status_lbl.visible = true
+		CloudSync.link_device_from_string(scanned_link)
+		return
 	var is_open: bool = bool(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.isOpen() : false"))
 	if not is_open and _qr_poll_timer != null:
 		_qr_poll_timer.stop()
+
+
+func _on_show_link_qr_pressed() -> void:
+	SoundManager.play_ui_tap()
+	CloudSync.push_now()
+	var code: String = SaveManager.friend_code
+	var tok: String = SaveManager.edit_token
+	var nm: String = SaveManager.display_name.strip_edges()
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.CozyQR && window.CozyQR.showLinkQr(%s, %s, %s)" % [JSON.stringify(code), JSON.stringify(tok), JSON.stringify(nm)])
+	else:
+		DisplayServer.clipboard_set("COZYLINK:%s:%s" % [code, tok])
+		if _link_status_lbl != null:
+			_link_status_lbl.text = "Private link key copied! (QR opens on phone)"
+			_link_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+			_link_status_lbl.visible = true
+
+
+func _on_scan_link_qr_pressed() -> void:
+	SoundManager.play_ui_tap()
+	if OS.has_feature("web"):
+		if _link_status_lbl != null:
+			_link_status_lbl.text = "Opening camera for Device Link QR…"
+			_link_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+			_link_status_lbl.visible = true
+		JavaScriptBridge.eval("window.CozyQR && window.CozyQR.openLinkScanner()")
+		if _qr_poll_timer != null:
+			_qr_poll_timer.start()
+	else:
+		if _link_status_lbl != null:
+			_link_status_lbl.text = "Camera QR scan works on phone/Web."
+			_link_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+			_link_status_lbl.visible = true
+
+
+func _on_connect_link_pressed() -> void:
+	if _link_input == null:
+		return
+	var raw: String = _link_input.text
+	if _link_status_lbl != null:
+		_link_status_lbl.text = "Connecting device…"
+		_link_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_MUTED)
+		_link_status_lbl.visible = true
+	SoundManager.play_ui_tap()
+	CloudSync.link_device_from_string(raw)
+
+
+func _on_device_link_result(ok: bool, msg: String) -> void:
+	if _link_status_lbl != null:
+		_link_status_lbl.text = msg
+		_link_status_lbl.add_theme_color_override("font_color", CozyUITheme.COL_SAGE if ok else CozyUITheme.COL_DANGER)
+		_link_status_lbl.visible = true
+	if ok:
+		SoundManager.play_upgrade()
+		if _link_input != null:
+			_link_input.text = ""
+		if _name_input != null:
+			_name_input.text = SaveManager.display_name
+		_refresh_all()
+	else:
+		SoundManager.play_error()
 
 
 func _on_add_friend_pressed() -> void:

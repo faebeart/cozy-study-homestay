@@ -145,6 +145,7 @@ func _ready() -> void:
 	SaveManager.inventory_changed.connect(_on_inventory_changed)
 	SaveManager.stats_changed.connect(_refresh_hud_stats)
 	SaveManager.audio_settings_changed.connect(_refresh_sound_button)
+	SaveManager.cloud_save_applied.connect(_on_cloud_save_applied)
 	CloudSync.friend_lookup_result.connect(_on_global_friend_lookup)
 
 	_refresh_hud_stats()
@@ -1362,6 +1363,25 @@ func _on_global_friend_lookup(ok: bool, code: String, msg: String) -> void:
 			_world.focus_neighbor(code)
 	else:
 		SoundManager.play_error()
+
+
+func _on_cloud_save_applied() -> void:
+	if _world != null:
+		_world.rebuild_from_save()
+		_world.set_night_mode(SaveManager.is_night, true)
+	_refresh_hud_stats()
+	if _start_screen != null:
+		_start_screen.refresh_stats()
+	if _shop_panel != null and _shop_panel.visible:
+		_shop_panel.call("_rebuild_cards")
+	if _timer != null:
+		_timer.restore_from_save()
+		if _timer.is_running():
+			_sync_running_timer_ui(_timer.get_remaining_sec(), _timer.get_total_sec())
+		else:
+			_clear_running_timer_ui()
+	if _friends_modal == null or not _friends_modal.visible:
+		_show_toast("Synced homestead from cloud!")
 
 
 func _refresh_hud_stats() -> void:
