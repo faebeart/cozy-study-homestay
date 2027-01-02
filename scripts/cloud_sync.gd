@@ -119,6 +119,9 @@ func _on_push_completed(result: int, response_code: int, _headers_out: PackedStr
 	_push_busy = false
 	is_syncing = false
 	if result == HTTPRequest.RESULT_SUCCESS and response_code >= 200 and response_code < 300:
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if typeof(parsed) == TYPE_DICTIONARY and (parsed as Dictionary).has("total_study_minutes"):
+			SaveManager.sync_study_minutes_floor(int((parsed as Dictionary)["total_study_minutes"]))
 		last_sync_status = "Synced"
 		sync_completed.emit(true, last_sync_status)
 	else:

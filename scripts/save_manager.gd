@@ -643,6 +643,13 @@ func record_study_session(minutes: int, reward_coins: int) -> void:
 	stats_changed.emit()
 
 
+func sync_study_minutes_floor(server_mins: int) -> void:
+	if server_mins > total_study_minutes:
+		total_study_minutes = server_mins
+		save_game()
+		stats_changed.emit()
+
+
 func clear_pending_celebration() -> void:
 	pending_celebration = {
 		"pending": false,
