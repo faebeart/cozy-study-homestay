@@ -36,6 +36,7 @@ var _prime_mat_cache: Dictionary = {}
 
 var _objects_root: Node3D = null
 var _pets_root: Node3D = null
+var _bg_decor_root: Node3D = null
 var _neighbors_root: Node3D = null
 var _neighbor_slots: Dictionary = {} # friend_code -> Vector3 center
 var _own_nameplate: Label3D = null
@@ -412,6 +413,7 @@ void fragment() {
 func _setup_decor_surroundings() -> void:
 	var deco_root: Node3D = Node3D.new()
 	deco_root.name = "BackgroundDecor"
+	_bg_decor_root = deco_root
 	add_child(deco_root)
 
 	var spots: Array = [
@@ -1099,6 +1101,7 @@ func rebuild_neighbors() -> void:
 	if showcase_mode:
 		if iso_camera != null:
 			iso_camera.set_pan_bounds(-8.5, 8.5, -8.5, 8.5, 24.0)
+		_update_background_decor_visibility()
 		return
 
 	var min_x: float = -7.5
@@ -1131,6 +1134,24 @@ func rebuild_neighbors() -> void:
 	else:
 		if iso_camera != null:
 			iso_camera.set_pan_bounds(-7.5, 7.5, -7.5, 7.5, 21.0)
+	_update_background_decor_visibility()
+
+
+func _update_background_decor_visibility() -> void:
+	if _bg_decor_root == null:
+		return
+	for ch: Node in _bg_decor_root.get_children():
+		if not (ch is Node3D):
+			continue
+		var n3: Node3D = ch as Node3D
+		var blocked: bool = false
+		if not showcase_mode:
+			for off_var: Variant in _neighbor_slots.values():
+				var off: Vector3 = off_var as Vector3
+				if absf(n3.position.x - off.x) <= 10.8 and absf(n3.position.z - off.z) <= 10.8:
+					blocked = true
+					break
+		n3.visible = not blocked
 
 
 func _build_neighbor_plot(code: String, plot: Dictionary, offset: Vector3) -> void:
