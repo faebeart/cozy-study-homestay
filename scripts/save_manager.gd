@@ -12,10 +12,14 @@ signal cloud_save_applied()
 const DEFAULT_SAVE_PATH: String = "user://homestead_save.json"
 const MAX_FRIENDS: int = 8
 const FRIEND_CODE_CHARS: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+const ONE_TIME_COUPONS: Dictionary = {
+	"RICI5": {"coins": 5, "label": "Rici5"},
+}
 
 var save_path: String = DEFAULT_SAVE_PATH
 var INFINITE_COINS_TEST_MODE: bool = false
 var coins: int = 3
+var redeemed_coupons: Array[String] = []
 var streak_days: int = 1
 var last_study_date: String = ""
 var total_study_minutes: int = 0
@@ -56,6 +60,7 @@ func _ready() -> void:
 func _init_default_state() -> void:
 	INFINITE_COINS_TEST_MODE = false
 	coins = 3
+	redeemed_coupons = []
 	streak_days = 1
 	last_study_date = ""
 	total_study_minutes = 0
@@ -123,6 +128,13 @@ func load_game(custom_path: String = "") -> void:
 		coins = 3
 	else:
 		coins = max(0, raw_coins)
+	redeemed_coupons = []
+	var raw_rc: Variant = d.get("redeemed_coupons", [])
+	if typeof(raw_rc) == TYPE_ARRAY:
+		for rc_var: Variant in (raw_rc as Array):
+			var rcs: String = str(rc_var).strip_edges().to_upper()
+			if not rcs.is_empty() and not redeemed_coupons.has(rcs):
+				redeemed_coupons.append(rcs)
 	streak_days = int(d.get("streak_days", 1))
 	last_study_date = str(d.get("last_study_date", ""))
 	total_study_minutes = int(d.get("total_study_minutes", 0))
@@ -287,6 +299,7 @@ func load_game(custom_path: String = "") -> void:
 func save_game() -> void:
 	var data: Dictionary = {
 		"coins": coins,
+		"redeemed_coupons": redeemed_coupons,
 		"test_mode_unlocked": INFINITE_COINS_TEST_MODE,
 		"streak_days": streak_days,
 		"last_study_date": last_study_date,
@@ -318,6 +331,7 @@ func save_game() -> void:
 
 
 func reset_save() -> void:
+	var keep_coupons: Array[String] = redeemed_coupons.duplicate()
 	var keep_code: String = friend_code
 	var keep_tok: String = edit_token
 	var keep_name: String = display_name
@@ -326,6 +340,7 @@ func reset_save() -> void:
 	var keep_friends: Array[String] = friend_codes.duplicate()
 	var keep_cache: Dictionary = friend_cache.duplicate(true)
 	_init_default_state()
+	redeemed_coupons = keep_coupons
 	friend_code = keep_code
 	edit_token = keep_tok
 	display_name = keep_name
@@ -374,6 +389,7 @@ func set_show_own_nameplate(show_tag: bool) -> void:
 func export_cloud_save_dict() -> Dictionary:
 	return {
 		"coins": coins,
+		"redeemed_coupons": redeemed_coupons.duplicate(),
 		"test_mode_unlocked": INFINITE_COINS_TEST_MODE,
 		"streak_days": streak_days,
 		"last_study_date": last_study_date,
@@ -399,6 +415,8 @@ func export_cloud_save_dict() -> Dictionary:
 func apply_cloud_save(new_code: String, new_token: String, plot: Dictionary, save_data: Dictionary, new_revision: int) -> void:
 	var has_save: bool = not save_data.is_empty()
 	var src: Dictionary = save_data if has_save else plot
+	var same_account: bool = (new_code.strip_edges().to_upper() == friend_code)
+	var prev_coupons: Array[String] = redeemed_coupons.duplicate()
 
 	friend_code = new_code.strip_edges().to_upper()
 	edit_token = new_token.strip_edges()
@@ -410,6 +428,13 @@ func apply_cloud_save(new_code: String, new_token: String, plot: Dictionary, sav
 	if has_save:
 		INFINITE_COINS_TEST_MODE = bool(src.get("test_mode_unlocked", INFINITE_COINS_TEST_MODE))
 		coins = max(0, int(src.get("coins", coins)))
+		redeemed_coupons = prev_coupons if same_account else []
+		var raw_rc: Variant = src.get("redeemed_coupons", [])
+		if typeof(raw_rc) == TYPE_ARRAY:
+			for rc_var: Variant in (raw_rc as Array):
+				var rcs: String = str(rc_var).strip_edges().to_upper()
+				if not rcs.is_empty() and not redeemed_coupons.has(rcs):
+					redeemed_coupons.append(rcs)
 		last_study_date = str(src.get("last_study_date", ""))
 		is_night = bool(src.get("is_night", is_night))
 		sound_enabled = bool(src.get("sound_enabled", sound_enabled))
@@ -577,6 +602,18 @@ func redeem_coupon(code: String) -> Dictionary:
 		coins_changed.emit(coins)
 		stats_changed.emit()
 		return {"ok": true, "msg": "Code FAEBE active! Infinite coins & 5s demo timer unlocked."}
+	if ONE_TIME_COUPONS.has(clean):
+		if redeemed_coupons.has(clean):
+			return {"ok": false, "msg": "Code already redeemed."}
+		var info: Dictionary = ONE_TIME_COUPONS[clean] as Dictionary
+		var bonus: int = int(info.get("coins", 0))
+		var lbl: String = str(info.get("label", clean))
+		redeemed_coupons.append(clean)
+		coins += bonus
+		save_game()
+		coins_changed.emit(coins)
+		stats_changed.emit()
+		return {"ok": true, "msg": "Code %s redeemed! +%d coins added." % [lbl, bonus]}
 	return {"ok": false, "msg": "Invalid coupon code."}
 
 
