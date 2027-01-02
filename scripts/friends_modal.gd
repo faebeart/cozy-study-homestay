@@ -8,7 +8,8 @@ var _card: PanelContainer = null
 var _name_input: LineEdit = null
 var _code_lbl: Label = null
 var _own_tag_btn: Button = null
-var _link_box: VBoxContainer = null
+var _link_modal: Control = null
+var _link_card: PanelContainer = null
 var _link_input: LineEdit = null
 var _link_status_lbl: Label = null
 var _sync_lbl: Label = null
@@ -154,74 +155,16 @@ func _build_ui() -> void:
 	link_toggle_row.add_theme_constant_override("separation", 10)
 	pv.add_child(link_toggle_row)
 
-	var link_lbl: Label = CozyUITheme.make_label("Use on iPad / 2nd device", 14, CozyUITheme.COL_WOOD_DARK)
+	var link_lbl: Label = CozyUITheme.make_label("Use on second device", 15, CozyUITheme.COL_WOOD_DARK)
 	link_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	link_toggle_row.add_child(link_lbl)
 
 	var link_toggle_btn: Button = Button.new()
 	link_toggle_btn.text = "Link Device"
-	link_toggle_btn.custom_minimum_size = Vector2(112, 38)
-	CozyUITheme.style_button(link_toggle_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.10), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 13, 10, 5)
-	link_toggle_btn.pressed.connect(func() -> void:
-		SoundManager.play_ui_tap()
-		if _link_box != null:
-			_link_box.visible = not _link_box.visible
-	)
+	link_toggle_btn.custom_minimum_size = Vector2(116, 40)
+	CozyUITheme.style_button(link_toggle_btn, CozyUITheme.COL_GOLD, CozyUITheme.COL_GOLD.lightened(0.10), CozyUITheme.COL_WOOD_DARK, CozyUITheme.COL_GOLD_DARK, 12, 14, 10, 5)
+	link_toggle_btn.pressed.connect(_open_link_modal)
 	link_toggle_row.add_child(link_toggle_btn)
-
-	_link_box = VBoxContainer.new()
-	_link_box.add_theme_constant_override("separation", 8)
-	_link_box.visible = false
-	pv.add_child(_link_box)
-
-	var link_btns: HBoxContainer = HBoxContainer.new()
-	link_btns.add_theme_constant_override("separation", 8)
-	_link_box.add_child(link_btns)
-
-	var show_link_btn: Button = Button.new()
-	show_link_btn.text = "Show Link QR"
-	show_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	show_link_btn.custom_minimum_size = Vector2(0, 42)
-	CozyUITheme.style_button(show_link_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 6)
-	CozyUITheme.set_button_icon(show_link_btn, "qr", 17)
-	show_link_btn.pressed.connect(_on_show_link_qr_pressed)
-	link_btns.add_child(show_link_btn)
-
-	var scan_link_btn: Button = Button.new()
-	scan_link_btn.text = "Scan Link QR"
-	scan_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scan_link_btn.custom_minimum_size = Vector2(0, 42)
-	CozyUITheme.style_button(scan_link_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 13, 10, 6)
-	CozyUITheme.set_button_icon(scan_link_btn, "camera", 17)
-	scan_link_btn.pressed.connect(_on_scan_link_qr_pressed)
-	link_btns.add_child(scan_link_btn)
-
-	var link_paste_row: HBoxContainer = HBoxContainer.new()
-	link_paste_row.add_theme_constant_override("separation", 6)
-	_link_box.add_child(link_paste_row)
-
-	_link_input = LineEdit.new()
-	_link_input.placeholder_text = "Or paste COZYLINK: key…"
-	_link_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_link_input.custom_minimum_size = Vector2(0, 42)
-	_link_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 12, 1, 10, 5, false))
-	_link_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
-	_link_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
-	_link_input.add_theme_font_size_override("font_size", 14)
-	_link_input.text_submitted.connect(func(_t: String) -> void: _on_connect_link_pressed())
-	link_paste_row.add_child(_link_input)
-
-	var connect_btn: Button = Button.new()
-	connect_btn.text = "Connect"
-	connect_btn.custom_minimum_size = Vector2(88, 42)
-	CozyUITheme.style_button(connect_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 13, 10, 5)
-	connect_btn.pressed.connect(_on_connect_link_pressed)
-	link_paste_row.add_child(connect_btn)
-
-	_link_status_lbl = CozyUITheme.make_label("", 12, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	_link_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_link_status_lbl.visible = false
-	_link_box.add_child(_link_status_lbl)
 
 	_sync_lbl = CozyUITheme.make_label("Sync ready", 13, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	pv.add_child(_sync_lbl)
@@ -304,10 +247,116 @@ func _build_ui() -> void:
 	)
 	bot_row.add_child(refresh_btn)
 
+	# Dedicated Link Device pop-up modal (renders above the Neighborhood card)
+	_link_modal = Control.new()
+	_link_modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_link_modal.mouse_filter = Control.MOUSE_FILTER_STOP
+	_link_modal.visible = false
+	add_child(_link_modal)
+
+	var link_backdrop: ColorRect = ColorRect.new()
+	link_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	link_backdrop.color = Color(0.10, 0.07, 0.04, 0.58)
+	link_backdrop.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and ev.device != InputEvent.DEVICE_ID_EMULATION:
+			_close_link_modal()
+		elif ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
+			_close_link_modal()
+	)
+	_link_modal.add_child(link_backdrop)
+
+	var link_center: CenterContainer = CenterContainer.new()
+	link_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	link_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_link_modal.add_child(link_center)
+
+	_link_card = PanelContainer.new()
+	_link_card.custom_minimum_size = Vector2(420, 0)
+	CozyUITheme.style_card(_link_card, CozyUITheme.COL_CREAM, CozyUITheme.COL_GOLD_DARK, 26, 20)
+	link_center.add_child(_link_card)
+
+	var link_vbox: VBoxContainer = VBoxContainer.new()
+	link_vbox.add_theme_constant_override("separation", 14)
+	_link_card.add_child(link_vbox)
+
+	var link_header: HBoxContainer = HBoxContainer.new()
+	link_header.add_theme_constant_override("separation", 10)
+	link_vbox.add_child(link_header)
+
+	link_header.add_child(CozyUITheme.make_icon_rect("qr", 26))
+	var link_title: Label = CozyUITheme.make_label("Link Device", 22, CozyUITheme.COL_WOOD_DARK)
+	link_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	link_header.add_child(link_title)
+
+	var l_close: Button = Button.new()
+	CozyUITheme.style_icon_button(l_close, "close", CozyUITheme.COL_CREAM_DARK, Color("#E7D6B8"), CozyUITheme.COL_WOOD_BORDER, 44, 44, 19, 22)
+	l_close.pressed.connect(_close_link_modal)
+	link_header.add_child(l_close)
+
+	var link_hint: Label = CozyUITheme.make_label(
+		"Sync this homestead with a second device. Keep your Link QR private!",
+		13,
+		CozyUITheme.COL_WOOD_MUTED,
+		HORIZONTAL_ALIGNMENT_CENTER
+	)
+	link_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	link_vbox.add_child(link_hint)
+
+	var link_btns: HBoxContainer = HBoxContainer.new()
+	link_btns.add_theme_constant_override("separation", 10)
+	link_vbox.add_child(link_btns)
+
+	var show_link_btn: Button = Button.new()
+	show_link_btn.text = "Show Link QR"
+	show_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	show_link_btn.custom_minimum_size = Vector2(0, 48)
+	CozyUITheme.style_button(show_link_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 10, 6)
+	CozyUITheme.set_button_icon(show_link_btn, "qr", 19)
+	show_link_btn.pressed.connect(_on_show_link_qr_pressed)
+	link_btns.add_child(show_link_btn)
+
+	var scan_link_btn: Button = Button.new()
+	scan_link_btn.text = "Scan Link QR"
+	scan_link_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scan_link_btn.custom_minimum_size = Vector2(0, 48)
+	CozyUITheme.style_button(scan_link_btn, CozyUITheme.COL_TERRACOTTA, CozyUITheme.COL_TERRACOTTA_HOVER, Color.WHITE, Color("#A84B28"), 12, 15, 10, 6)
+	CozyUITheme.set_button_icon(scan_link_btn, "camera", 19)
+	scan_link_btn.pressed.connect(_on_scan_link_qr_pressed)
+	link_btns.add_child(scan_link_btn)
+
+	var link_paste_row: HBoxContainer = HBoxContainer.new()
+	link_paste_row.add_theme_constant_override("separation", 8)
+	link_vbox.add_child(link_paste_row)
+
+	_link_input = LineEdit.new()
+	_link_input.placeholder_text = "Or paste COZYLINK: key…"
+	_link_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_link_input.custom_minimum_size = Vector2(0, 46)
+	_link_input.add_theme_stylebox_override("normal", CozyUITheme.make_box(Color.WHITE, CozyUITheme.COL_WOOD_BORDER, 12, 1, 12, 6, false))
+	_link_input.add_theme_color_override("font_color", CozyUITheme.COL_WOOD_DARK)
+	_link_input.add_theme_color_override("font_placeholder_color", Color("#9E8872"))
+	_link_input.add_theme_font_size_override("font_size", 15)
+	_link_input.text_submitted.connect(func(_t: String) -> void: _on_connect_link_pressed())
+	link_paste_row.add_child(_link_input)
+
+	var connect_btn: Button = Button.new()
+	connect_btn.text = "Connect"
+	connect_btn.custom_minimum_size = Vector2(96, 46)
+	CozyUITheme.style_button(connect_btn, CozyUITheme.COL_SAGE, CozyUITheme.COL_SAGE_HOVER, Color.WHITE, Color("#407339"), 12, 15, 10, 6)
+	connect_btn.pressed.connect(_on_connect_link_pressed)
+	link_paste_row.add_child(connect_btn)
+
+	_link_status_lbl = CozyUITheme.make_label("", 14, CozyUITheme.COL_WOOD_MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	_link_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_link_status_lbl.visible = false
+	link_vbox.add_child(_link_status_lbl)
+
 
 func open_modal() -> void:
 	if _card != null:
 		_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 32.0, 360.0, 480.0)
+	if _link_modal != null:
+		_link_modal.visible = false
 	_refresh_all()
 	if _name_input != null:
 		_name_input.text = SaveManager.display_name
@@ -320,10 +369,30 @@ func open_modal() -> void:
 func close_modal() -> void:
 	if _qr_poll_timer != null:
 		_qr_poll_timer.stop()
+	if _link_modal != null:
+		_link_modal.visible = false
 	if visible:
 		SoundManager.play_ui_close()
 	visible = false
 	closed.emit()
+
+
+func _open_link_modal() -> void:
+	SoundManager.play_ui_tap()
+	if _link_card != null:
+		_link_card.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 36.0, 340.0, 440.0)
+	if _link_status_lbl != null:
+		_link_status_lbl.visible = false
+	if _link_modal != null:
+		_link_modal.visible = true
+
+
+func _close_link_modal() -> void:
+	if _qr_poll_timer != null:
+		_qr_poll_timer.stop()
+	if _link_modal != null and _link_modal.visible:
+		SoundManager.play_ui_close()
+		_link_modal.visible = false
 
 
 func _format_study_time(total_mins: int) -> String:
