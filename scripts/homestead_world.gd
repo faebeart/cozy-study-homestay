@@ -995,6 +995,7 @@ func rebuild_from_save() -> void:
 	_glow_materials.clear()
 	_night_lights.clear()
 	for child: Node in _objects_root.get_children():
+		_objects_root.remove_child(child)
 		child.queue_free()
 	placed_nodes.clear()
 
@@ -1096,6 +1097,7 @@ func rebuild_neighbors() -> void:
 	_own_nameplate = null
 	_neighbor_slots.clear()
 	for ch: Node in _neighbors_root.get_children():
+		_neighbors_root.remove_child(ch)
 		ch.queue_free()
 
 	if showcase_mode:
@@ -1350,6 +1352,7 @@ func _clear_world_contents() -> void:
 	_glow_materials.clear()
 	_night_lights.clear()
 	for child: Node in _objects_root.get_children():
+		_objects_root.remove_child(child)
 		child.queue_free()
 	placed_nodes.clear()
 	for pchild: Node in _pets_root.get_children():
@@ -1521,11 +1524,13 @@ func _sync_all_parked_car_positions() -> void:
 
 func rebuild_pets_from_save() -> void:
 	for child: Node in _pets_root.get_children():
+		_pets_root.remove_child(child)
 		child.queue_free()
 	_pet_actors.clear()
 	if _neighbors_root != null:
 		_own_nameplate = null
 		for nch: Node in _neighbors_root.get_children():
+			_neighbors_root.remove_child(nch)
 			nch.queue_free()
 	_habitat_pets.clear()
 

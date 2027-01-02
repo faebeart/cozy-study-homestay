@@ -1367,8 +1367,12 @@ func _on_global_friend_lookup(ok: bool, code: String, msg: String) -> void:
 
 func _on_cloud_save_applied() -> void:
 	if _world != null:
+		if _world.showcase_mode:
+			_exit_showcase_to_homestead()
 		_world.rebuild_from_save()
 		_world.set_night_mode(SaveManager.is_night, true)
+		if _world.iso_camera != null:
+			_world.iso_camera.focus_world_point(Vector3.ZERO, 13.5)
 	_refresh_hud_stats()
 	if _start_screen != null:
 		_start_screen.refresh_stats()

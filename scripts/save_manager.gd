@@ -417,6 +417,8 @@ func apply_cloud_save(new_code: String, new_token: String, plot: Dictionary, sav
 	var src: Dictionary = save_data if has_save else plot
 	var same_account: bool = (new_code.strip_edges().to_upper() == friend_code)
 	var prev_coupons: Array[String] = redeemed_coupons.duplicate()
+	if not same_account:
+		friend_cache = {}
 
 	friend_code = new_code.strip_edges().to_upper()
 	edit_token = new_token.strip_edges()
@@ -428,7 +430,10 @@ func apply_cloud_save(new_code: String, new_token: String, plot: Dictionary, sav
 	if has_save:
 		INFINITE_COINS_TEST_MODE = bool(src.get("test_mode_unlocked", INFINITE_COINS_TEST_MODE))
 		coins = max(0, int(src.get("coins", coins)))
-		redeemed_coupons = prev_coupons if same_account else []
+		if same_account:
+			redeemed_coupons = prev_coupons
+		else:
+			redeemed_coupons = []
 		var raw_rc: Variant = src.get("redeemed_coupons", [])
 		if typeof(raw_rc) == TYPE_ARRAY:
 			for rc_var: Variant in (raw_rc as Array):
@@ -480,7 +485,9 @@ func apply_cloud_save(new_code: String, new_token: String, plot: Dictionary, sav
 	next_uid = max(2, int(src.get("next_uid", 2)))
 
 	placed_objects = []
-	var raw_placed: Variant = src.get("placed_objects", plot.get("placed_objects", []))
+	var raw_placed: Variant = src.get("placed_objects", [])
+	if typeof(raw_placed) != TYPE_ARRAY or (raw_placed as Array).is_empty():
+		raw_placed = plot.get("placed_objects", [])
 	if typeof(raw_placed) == TYPE_ARRAY:
 		for entry: Variant in (raw_placed as Array):
 			if typeof(entry) != TYPE_DICTIONARY:

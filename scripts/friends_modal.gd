@@ -538,6 +538,8 @@ func _on_qr_poll_tick() -> void:
 			_qr_poll_timer.stop()
 		return
 	var scanned: String = str(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.consumePendingCode() : ''"))
+	if scanned == "<null>":
+		scanned = ""
 	if not scanned.is_empty():
 		if _qr_poll_timer != null:
 			_qr_poll_timer.stop()
@@ -546,6 +548,8 @@ func _on_qr_poll_tick() -> void:
 		_on_add_friend_pressed()
 		return
 	var scanned_link: String = str(JavaScriptBridge.eval("window.CozyQR ? window.CozyQR.consumePendingLink() : ''"))
+	if scanned_link == "<null>":
+		scanned_link = ""
 	if not scanned_link.is_empty():
 		if _qr_poll_timer != null:
 			_qr_poll_timer.stop()
@@ -617,6 +621,14 @@ func _on_device_link_result(ok: bool, msg: String) -> void:
 		if _name_input != null:
 			_name_input.text = SaveManager.display_name
 		_refresh_all()
+		var tree: SceneTree = get_tree()
+		if tree != null:
+			tree.create_timer(1.1).timeout.connect(func() -> void:
+				if _link_modal != null and _link_modal.visible:
+					_link_modal.visible = false
+				if visible:
+					close_modal()
+			)
 	else:
 		SoundManager.play_error()
 
